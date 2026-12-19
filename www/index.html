@@ -108,6 +108,7 @@ body.dark .hero{background:linear-gradient(140deg,#073a21,#0b5530 55%,#11713f)}
 .rv2 input,.rv2 select,.rv .cat{display:block;width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px;margin-top:2px}
 .rv .cat{margin-top:8px;font-size:14px}
 .un{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.un span{flex:1;font-family:ui-monospace,monospace;overflow-wrap:anywhere}
+.rvh{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:10px}.rvh .f{margin:8px 0}
 .rv-sum{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:14px 0}
 details{margin:10px 0}summary{cursor:pointer;font-weight:700;color:var(--g);min-height:32px}
 details.img img{width:100%;border-radius:12px;margin-top:8px}
@@ -336,13 +337,35 @@ function sim(a,b){
   const s=2*m/(A.length+B.length);
   return (A[0]===B[0]||(A[0].length>=4&&B[0].startsWith(A[0].slice(0,4))))?s:s*.7;
 }
+/* código de barras (GTIN/EAN): identidade do produto em qualquer mercado.
+   Códigos que começam com 2 são internos da loja (itens pesados) e não servem para isso. */
+function gtinOk(c){if(!/^\d{8}$|^\d{12,14}$/.test(c))return false;const d=c.split('').map(Number),k=d.pop();let sum=0;
+  d.reverse().forEach((n,i)=>sum+=n*(i%2?1:3));return (10-sum%10)%10===k}
+function eanNorm(c){c=String(c||'').replace(/\D/g,'');if(c.length===14&&c[0]==='0')c=c.slice(1);if(!gtinOk(c))return '';if(c.length===13&&c[0]==='2')return '';if(/^0+$/.test(c))return '';return c}
+function eanFrom(str){const m=String(str||'').match(/\d{8,14}/g)||[];for(const c of m){const e=eanNorm(c);if(e)return e}return ''}
+const prodByEan=e=>e?db.products.find(p=>(p.eans||[]).includes(e)):null;
+/* chave de acesso da nota (44 dígitos, com dígito verificador): impede salvar a mesma nota duas vezes */
+function chaveOk(c){if(!/^\d{44}$/.test(c))return false;let sum=0,w=2;for(let i=42;i>=0;i--){sum+=(+c[i])*w;w=w===9?2:w+1}const r=sum%11;return (r<2?0:11-r)===+c[43]}
+function chaveFrom(str){const t=String(str||'');for(const m of t.match(/\d{44,}/g)||[])for(let i=0;i+44<=m.length;i++){const c=m.slice(i,i+44);if(chaveOk(c))return c}
+  const sp=t.replace(/\n/g,' ').match(/(?:\d{4}[ .]){10}\d{4}/g)||[];for(const m of sp){const c=m.replace(/\D/g,'');if(chaveOk(c))return c}return ''}
+const dupOf=c=>c?db.receipts.find(r=>r.chave===c):null;
+/* nome do mercado legível: "MATEUS SUPERMERCADOS S.A." -> "Mateus Supermercados" */
+function storeName(s){s=String(s||'').replace(/CNPJ.*$/i,'').replace(/(^|\s)(S\.?\s?[AÁÀ]\.?|LTDA\.?|EIRELI|EPP|ME)(?=\s|$)/gi,' ').replace(/[^\wÀ-ú&'\- ]/g,' ').replace(/\s+/g,' ').trim();
+  if(letters(s)<3)return '';return s.toLowerCase().split(' ').map((w,i)=>i&&/^(de|da|do|das|dos|e)$/.test(w)?w:w[0].toUpperCase()+w.slice(1)).join(' ').slice(0,40)}
+function storeFromLines(L,limit){const top=L.slice(0,Math.min(limit,10));const ci=top.findIndex(l=>/CNPJ/i.test(l));
+  const cand=(ci>0?top.slice(0,ci):top.slice(0,3)).filter(l=>letters(l)>=5&&!/DOCUMENTO|AUXILIAR|NOTA FISCAL|CONSUMIDOR|ELETR/i.test(l));return cand.length?storeName(cand[0]):''}
+const recTitle=r=>r.store||'Compra';
 function lookup(name){const key=norm(name);for(const p of db.products){if(p.aliases.includes(key))return {p,how:'ok'};if((p.pending||[]).some(x=>x.key===key))return {p,how:'auto'}}return null}
-function findProduct(name,cat){
-  const key=norm(name);const hit=lookup(name);if(hit)return hit;
+function findProduct(name,cat,ean){
+  const key=norm(name);
+  const pe=prodByEan(ean);if(pe){if(!pe.aliases.includes(key))pe.aliases.push(key);return {p:pe,how:'ok'}}
+  const clash=p=>ean&&(p.eans||[]).length&&!p.eans.includes(ean);
+  const hit=lookup(name);
+  if(hit&&!clash(hit.p)){if(ean&&hit.how==='ok')(hit.p.eans=hit.p.eans||[]).push(ean);return hit}
   const rej=db.rejected[key]||[];let best=null,bs=0;
-  for(const p of db.products){if(rej.includes(p.id))continue;const s=sim(name,p.name);if(s>bs){bs=s;best=p}}
-  if(best&&bs>=.6){best.pending=best.pending||[];best.pending.push({key,name});return {p:best,how:'auto'}}
-  const p={id:uid(),name,category:cat||categorize(name),aliases:[key],pending:[]};db.products.push(p);return {p,how:'new'};
+  for(const p of db.products){if(rej.includes(p.id)||clash(p))continue;const s=sim(name,p.name);if(s>bs){bs=s;best=p}}
+  if(best&&bs>=.6){best.pending=best.pending||[];best.pending.push({key,name,ean:ean||''});return {p:best,how:'auto'}}
+  const p={id:uid(),name,category:cat||categorize(name),aliases:[key],pending:[],eans:ean?[ean]:[]};db.products.push(p);return {p,how:'new'};
 }
 const prodById=id=>db.products.find(p=>p.id===id);
 
@@ -364,20 +387,23 @@ function saveReceipt(d){
   const items=d.items.filter(i=>String(i.name).trim()&&num(i.total)>0);
   if(!items.length)return null;
   const ed=d.editId&&db.receipts.find(r=>r.id===d.editId);
+  const dup=!ed&&dupOf(d.chave);if(dup)return {dup};
   if(ed){db.receipts=db.receipts.filter(r=>r.id!==ed.id);db.purchases=db.purchases.filter(x=>x.rid!==ed.id);db.alerts=db.alerts.filter(a=>a.rid!==ed.id)}
   const rid=ed?ed.id:uid(),date=d.date||today(),t0=ed?ed.t:Date.now();
-  const rec={id:rid,date,n:items.length,total:0,read:num(d.total)||0,t:t0};
+  const rec={id:rid,date,n:items.length,total:0,read:num(d.total)||0,t:t0,chave:d.chave||(ed&&ed.chave)||'',store:String(d.store||'').trim()};
   const alerts=[];
   items.forEach((it,k)=>{
     const name=String(it.name).trim();
     if(it.raw&&name!==friendly(it.raw))db.learn[norm(it.raw)]=name;
     const keep=it.pid&&prodById(it.pid)&&name===it.origName;
-    const {p,how}=keep?{p:prodById(it.pid),how:'ok'}:findProduct(name,it.cat);
+    const ean=eanNorm(it.ean);
+    const {p,how}=keep?{p:prodById(it.pid),how:'ok'}:findProduct(name,it.cat,ean);
+    if(keep&&ean&&!(p.eans||[]).includes(ean)&&!prodByEan(ean))(p.eans=p.eans||[]).push(ean);
     if(how==='ok'&&it.cat&&it.cat!==p.category&&it.catTouched)p.category=it.cat;
     const qty=num(it.qty)>0?num(it.qty):1,total=num(it.total);let price=num(it.price);if(!(price>0))price=total/qty;
     const u=normP(it.unit,price,name);
     const prev=db.purchases.filter(x=>x.pid===p.id&&x.base===u.base&&x.rid!==rid&&x.date<=date).sort(byDate).at(-1);
-    db.purchases.push({id:uid(),rid,pid:p.id,name,raw:it.raw||'',key:norm(name),qty,unit:it.unit,price,total,np:u.np,base:u.base,date,how,t:t0+k});
+    db.purchases.push({id:uid(),rid,pid:p.id,name,raw:it.raw||'',ean,key:norm(name),qty,unit:it.unit,price,total,np:u.np,base:u.base,date,how,t:t0+k});
     rec.total+=total;
     if(prev&&prev.np>0){const c=(u.np-prev.np)/prev.np;if(Math.abs(c)>=.01)alerts.push({id:uid(),rid,pid:p.id,prev:prev.np,now:u.np,base:u.base,pct:c,date,pdate:prev.date})}
   });
@@ -454,15 +480,15 @@ function parseReceipt(text){
     if(SKIP.test(l)&&!/\d+\s*(UN|KG)/i.test(l))continue;
     if(i+1<end&&letters(l)>=3&&isQtyLine(L[i+1])&&!isQtyLine(l)){if(pend)unread.push(pend);pend=cutJunk(l);continue}
     const r=parseLine(l);
-    if(r){let desc=cleanDesc(r.desc);
-      if(pend&&(letters(desc)<3||isQtyLine(l))){desc=cleanDesc(pend);pend=null}
+    if(r){let desc=cleanDesc(r.desc),src=l;
+      if(pend&&(letters(desc)<3||isQtyLine(l))){desc=cleanDesc(pend);src=pend;pend=null}
       else if(pend&&letters(desc)>=3){unread.push(pend);pend=null}
-      if(letters(desc)>=3){items.push({raw:desc,qty:r.qty,unit:r.unit,price:r.price,total:r.total,check:r.check});continue}}
+      if(letters(desc)>=3){items.push({raw:desc,qty:r.qty,unit:r.unit,price:r.price,total:r.total,check:r.check,ean:eanFrom(src)});continue}}
     const fb=l.match(/(\d{1,3}[.,]\d{2})\s*\S{0,2}$/);
     if(fb&&fb.index>8){let t=cleanDesc(l.slice(0,fb.index)).split(' ');let sz='';
       while(t.length&&!/[A-Za-zÀ-ú]{2}/.test(t.at(-1))){const w=t.pop(),z=w.match(/^(\d{2,4})[04689]$/);if(z&&SIZES.includes(+z[1]))sz=z[1]+'G'}
       const desc=(t.join(' ')+(sz?' '+sz:'')).trim();
-      if(letters(desc)>=3){if(pend)unread.push(pend);pend=null;const v=num(fb[1]);items.push({raw:desc,qty:1,unit:'un',price:v,total:v,check:true});continue}}
+      if(letters(desc)>=3){if(pend)unread.push(pend);pend=null;const v=num(fb[1]);items.push({raw:desc,qty:1,unit:'un',price:v,total:v,check:true,ean:eanFrom(l)});continue}}
     if(letters(l)>=3){if(pend)unread.push(pend);pend=cutJunk(l)}
   }
   if(pend)unread.push(pend);
@@ -474,7 +500,7 @@ function parseReceipt(text){
   if(ql){const n=ql.match(/(\d{1,3})(?!.*\d)/);if(n)declared=+n[1]}
   if(!declared){const nums=L.slice(hdr+1,end).map(l=>l.match(/^(\d{2})\b/)).filter(Boolean).map(x=>+x[1]).filter(n=>n<=150);const lim=end-hdr+5,mx=Math.max(0,...nums.filter(n=>n<=lim));if(mx>items.length&&nums.length>=3)declared=mx}
   let date='';for(const l of L){const d=l.match(/(\d{2})\/(\d{2})\/(\d{4})/);if(d&&+d[2]>=1&&+d[2]<=12&&+d[1]>=1&&+d[1]<=31){date=`${d[3]}-${d[2]}-${d[1]}`;break}}
-  return {items,total,date,declared,unread};
+  return {items,total,date,declared,unread,chave:chaveFrom(text),store:storeFromLines(L,hdr>0?hdr:6)};
 }
 let tessP=null,worker=null,progCb=null;
 function loadTess(){return tessP||(tessP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='tess/tesseract.min.js';s.onload=res;s.onerror=()=>{tessP=null;rej(new Error('não foi possível carregar o leitor de texto'))};document.head.appendChild(s)}))}
@@ -553,8 +579,9 @@ const W0=c=>c.width;
 const ST={'loading tesseract core':'Carregando o leitor','initializing tesseract':'Iniciando','loading language traineddata':'Carregando português','initializing api':'Preparando','recognizing text':'Lendo o texto'};
 const NAT=!!(window.Native&&window.Native.isNative);
 const blankItem=()=>mkItem({raw:'',qty:1,unit:'un',price:NaN,total:NaN});
+function showDup(r){openModal(`<h3>Esta nota já foi salva</h3><p class="mut">Você registrou essa compra em ${fdate(r.date)}${r.store?' no '+esc(r.store):''} (${money(r.total)}). Ela não foi adicionada de novo para não duplicar seus gastos.</p><div class="btns2"><button class="ghost" data-act="close">Fechar</button><button class="btn pri" data-act="rec" data-id="${r.id}">Ver nota</button></div>`)}
 function draftFrom(p,text,img){
-  const d={date:p.date||today(),total:p.total,declared:p.declared,unread:p.unread||[],img,text,items:p.items.map(mkItem),
+  const d={chave:p.chave||'',store:p.store||'',date:p.date||today(),total:p.total,declared:p.declared,unread:p.unread||[],img,text,items:p.items.map(mkItem),
     warn:p.items.length?'':'Não encontrei itens com segurança nesta foto. Adicione os itens à mão ou tente outra foto mais nítida, reta e bem iluminada.'};
   if(!d.items.length)d.items.push(blankItem());return d;
 }
@@ -574,11 +601,13 @@ async function nativeQR(){
   let url;try{url=await Native.scanQR()}catch(e){if(!isCancel(e))toast('Leitor de QR Code: '+(e&&e.message||'erro'));return}
   if(!url)return;
   if(!/^https?:\/\//i.test(url)){toast('Este QR Code não é de uma nota fiscal');return}
+  const ch=chaveFrom(url);if(dupOf(ch)){showDup(dupOf(ch));return}
   progress('Buscando a nota…','Consultando a SEFAZ',50,'');
   try{
     const html=await Native.getPage(url);$('#prog-b').style.width='90%';
     const p=parseSefaz(html);
     if(!p.items.length)throw new Error('a página da SEFAZ não trouxe os itens');
+    if(!p.chave)p.chave=ch;if(dupOf(p.chave)){$('#prog').classList.remove('on');showDup(dupOf(p.chave));return}
     state.draft=draftFrom(p,'','');state.draft.discount=p.discount||0;state.draft.source='sefaz';
     if(p.discount>0)state.draft.warn='';
   }catch(e){
@@ -597,7 +626,8 @@ function parseSefaz(html){
     const d=tr.querySelector('.txtTit,.txtTit2'),vt=tr.querySelector('.valor');if(!d||!vt)return;
     const q=val(tr.querySelector('.Rqtd')),u=(tr.querySelector('.RUN')?tr.querySelector('.RUN').textContent:'').split(':').pop().trim().toUpperCase();
     const total=val(vt),qty=q>0?q:1;let price=val(tr.querySelector('.RvlUnit'));if(!(price>0))price=r2(total/qty);
-    items.push({raw:d.textContent.replace(/\s+/g,' ').trim(),qty,unit:/^K/.test(u)?'kg':/^(L|LT|LITRO)/.test(u)?'L':'un',price,total});
+    const rc=tr.querySelector('.RCod');
+    items.push({ean:eanFrom(rc?rc.textContent:''),raw:d.textContent.replace(/\s+/g,' ').trim(),qty,unit:/^K/.test(u)?'kg':/^(L|LT|LITRO)/.test(u)?'L':'un',price,total});
   });
   const txt=(doc.body?doc.body.textContent:html).replace(/\s+/g,' ');
   if(!items.length){const rx=/([A-Z0-9À-Ú][^()]{2,80}?)\s*\(C[óo]digo:[^)]*\)\s*Qtde\.?:\s*([\d.,]+)\s*UN:\s*(\w+)\s*Vl\.?\s*Unit\.?:\s*([\d.,]+)\s*Vl\.?\s*Total\s*([\d.,]+)/gi;let m;
@@ -606,7 +636,8 @@ function parseSefaz(html){
   const total=g(/Valor a pagar R\$:?\s*([\d.,]+)/i)||g(/Valor total R\$:?\s*([\d.,]+)/i);
   const discount=g(/Descontos? R\$:?\s*([\d.,]+)/i);
   const dm=txt.match(/Emiss[ãa]o:?\s*(\d{2})\/(\d{2})\/(\d{4})/i);
-  return {items,total,discount,date:dm?`${dm[3]}-${dm[2]}-${dm[1]}`:'',declared:items.length,unread:[]};
+  const st=doc.querySelector('#u20,.txtTopo');
+  return {items,total,discount,date:dm?`${dm[3]}-${dm[2]}-${dm[1]}`:'',declared:items.length,unread:[],chave:chaveFrom(txt),store:storeName(st?st.textContent:'')};
 }
 async function readImage(file){
   if(!file)return;
@@ -632,7 +663,7 @@ async function readImage(file){
   }finally{pg.classList.remove('on');progCb=null}
   openReview();
 }
-function mkItem(it){const lr=it.raw&&db.learn[norm(it.raw)];const name=lr||(it.raw?friendly(it.raw):'');const hit=name&&lookup(name);return {name:hit?hit.p.name:name,raw:it.raw||'',qty:it.qty,unit:it.unit,price:it.price,total:it.total,cat:hit?hit.p.category:(name?categorize(name):'Outros'),check:!!it.check,disc:it.disc||0,full:it.full||0}}
+function mkItem(it){const ean=eanNorm(it.ean),pe=prodByEan(ean);const lr=it.raw&&db.learn[norm(it.raw)];const name=lr||(it.raw?friendly(it.raw):'');const hit=pe?{p:pe}:name&&lookup(name);return {ean,name:hit?hit.p.name:name,raw:it.raw||'',qty:it.qty,unit:it.unit,price:it.price,total:it.total,cat:hit?hit.p.category:(name?categorize(name):'Outros'),check:!!it.check,disc:it.disc||0,full:it.full||0}}
 
 /* ---------- estado e navegação ---------- */
 const state={tab:'notas',draft:null,sel:null,msel:null,ar:null,gm:null,q:'',mq:''};
@@ -697,7 +728,7 @@ V.notas=()=>{
   ${storageOk?'':'<p class="warn">Este navegador não está guardando dados. Use o backup em Configurações para não perder suas notas.</p>'}
   ${shopLeft?`<div class="card ins">${ILL.cart}<div class="grow"><b>${shopLeft} ${shopLeft>1?'itens':'item'} na sua lista</b><br><small class="mut">Estimativa: ${money(shopEstimate())}</small></div><button class="btn sec sm" data-act="tab" data-tab="lista">Abrir</button></div>`:''}
   <div class="card"><div class="sec-h"><h3>Notas recentes</h3>${recs.length>5?`<small class="mut">${recs.length} no total</small>`:''}</div>
-  ${recs.length?`<div class="list">${recs.map(r=>`<div><button class="it" data-act="rec" data-id="${r.id}"><span class="rc">${I.rec}</span><span class="grow"><b>${fdate(r.date)}</b><br><small class="mut">${r.n} ${r.n>1?'itens':'item'}${r.alerts?` · ${r.alerts} ${r.alerts>1?'mudanças':'mudança'} de preço`:''}</small></span><b>${money(r.total)}</b></button></div>`).join('')}</div>`
+  ${recs.length?`<div class="list">${recs.map(r=>`<div><button class="it" data-act="rec" data-id="${r.id}"><span class="rc">${I.rec}</span><span class="grow"><b>${esc(recTitle(r))}</b><br><small class="mut">${fdate(r.date)} · ${r.n} ${r.n>1?'itens':'item'}${r.alerts?` · ${r.alerts} ${r.alerts>1?'mudanças':'mudança'} de preço`:''}</small></span><b>${money(r.total)}</b></button></div>`).join('')}</div>`
   :empty(ILL.rec,'Nenhuma nota ainda','Escaneie seu primeiro cupom para começar o histórico de preços.')}</div>`;
 };
 V.alertas=()=>{
@@ -708,7 +739,7 @@ V.alertas=()=>{
   const al=db.alerts.filter(a=>a.rid===rid),up=al.filter(a=>a.pct>0).sort((a,b)=>b.pct-a.pct),dn=al.filter(a=>a.pct<0).sort((a,b)=>a.pct-b.pct);
   const row=a=>{const p=prodById(a.pid);return `<div><button class="it" data-act="prod" data-id="${a.pid}"><span class="grow"><b>${esc(p?p.name:'Produto')}</b><br><small class="mut">${money(a.prev)} → ${money(a.now)} ${BASEL[a.base]} · antes em ${fdate(a.pdate||a.date)}</small></span><span class="pill ${a.pct>0?'p-up':'p-dn'}">${pct(a.pct)}</span></button></div>`};
   return `<div class="ttl"><div><h2>Alertas de preço</h2><p>O que mudou desde a última compra</p></div></div>
-  <label class="f">Nota<select id="ar-sel" data-in="ar">${recs.map(r=>`<option value="${r.id}" ${r.id===rid?'selected':''}>${fdate(r.date)} · ${money(r.total)}</option>`).join('')}</select></label>
+  <label class="f">Nota<select id="ar-sel" data-in="ar">${recs.map(r=>`<option value="${r.id}" ${r.id===rid?'selected':''}>${fdate(r.date)}${r.store?' · '+esc(r.store):''} · ${money(r.total)}</option>`).join('')}</select></label>
   <div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><span>Subiram</span><b style="color:var(--up)">${up.length}</b></div><div><span>Baixaram</span><b style="color:var(--g)">${dn.length}</b></div></div>
   ${!al.length?`<div class="card">${empty(ILL.up,'Nada mudou nesta nota','Ou os itens ainda não tinham sido comprados antes. A comparação começa a partir da segunda compra de cada item.')}</div>`:''}
   ${up.length?`<div class="card"><h3 style="color:var(--up)">Ficaram mais caros</h3><div class="list">${up.map(row).join('')}</div></div>`:''}
@@ -855,7 +886,7 @@ function openReview(){
   ${d.source==='sefaz'?`<p class="mut" style="font-size:14px">Itens obtidos direto da SEFAZ pelo QR Code.</p>`:''}
   ${d.declared&&d.declared>d.items.length?`<p class="warn">A nota diz ${d.declared} itens e eu reconheci ${d.items.length}. Veja no fim da lista as linhas que não entendi e adicione as que faltam.</p>`:''}
   ${d.img?`<details class="img" ${d.items.length<2?'open':''}><summary>Ver imagem da nota</summary><img src="${d.img}" alt="Foto da nota"></details>`:''}
-  <label class="f">Data da compra<input type="date" value="${esc(d.date)}" data-in="rvDate"></label>
+  <div class="rvh"><label class="f">Mercado<input value="${esc(d.store||'')}" data-in="rvStore" placeholder="Ex.: Mateus" maxlength="40"></label><label class="f">Data da compra<input type="date" value="${esc(d.date)}" data-in="rvDate"></label></div>
   <p class="mut" style="font-size:14px">Confira nomes, quantidades e valores. Itens vendidos por peso usam “kg”.</p>
   <div id="rv-rows">${d.items.map(rowHtml).join('')}</div>
   <button class="ghost wide" data-act="revAdd">+ Adicionar item</button>
@@ -910,11 +941,11 @@ const A={
     d.items.forEach(i=>{if(num(i.total)>0){i.full=num(i.price);i.disc=r2(num(i.total)*(1-f));i.total=r2(num(i.total)*f);i.price=r2(i.total/(num(i.qty)||1))}});d.discount=0;openReview();toast('Desconto distribuído')},
   manual:()=>{state.draft={date:today(),total:0,img:'',text:'',items:[mkItem({raw:'',qty:1,unit:'un',price:NaN,total:NaN})]};openReview()},
   rec:b=>{const r=db.receipts.find(x=>x.id===b.dataset.id);if(!r)return;const ps=db.purchases.filter(p=>p.rid===r.id).sort(byDate);
-    openModal(`<h3>Nota de ${fdate(r.date)}</h3><p class="mut" style="margin:4px 0 8px">${r.n} itens · ${money(r.total)}</p><div class="list">${ps.map(x=>`<div><span class="grow">${esc((prodById(x.pid)||{}).name||x.name)}<br><small class="mut">${fN(x.qty,3)} ${x.unit} × ${money(x.price)}</small></span><b>${money(x.total)}</b></div>`).join('')}</div><button class="btn pri wide" style="margin-top:14px" data-act="recedit" data-id="${r.id}"><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Editar nota</button><div class="btns2"><button class="ghost danger" data-act="recdel" data-id="${r.id}">Excluir nota</button><button class="ghost" data-act="close">Fechar</button></div>`)},
+    openModal(`<h3>${esc(recTitle(r))}</h3><p class="mut" style="margin:4px 0 8px">${fdate(r.date)} · ${r.n} itens · ${money(r.total)}</p><div class="list">${ps.map(x=>`<div><span class="grow">${esc((prodById(x.pid)||{}).name||x.name)}<br><small class="mut">${fN(x.qty,3)} ${x.unit} × ${money(x.price)}</small></span><b>${money(x.total)}</b></div>`).join('')}</div><button class="btn pri wide" style="margin-top:14px" data-act="recedit" data-id="${r.id}"><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Editar nota</button><div class="btns2"><button class="ghost danger" data-act="recdel" data-id="${r.id}">Excluir nota</button><button class="ghost" data-act="close">Fechar</button></div>`)},
   recedit:b=>{const r=db.receipts.find(x=>x.id===b.dataset.id);if(!r)return;
     const ps=db.purchases.filter(x=>x.rid===r.id).sort(byDate);
-    state.draft={editId:r.id,date:r.date,total:r.read||0,img:'',text:'',unread:[],
-      items:ps.map(x=>({name:x.name,origName:x.name,pid:x.pid,raw:x.raw||'',qty:x.qty,unit:x.unit,price:x.price,total:x.total,cat:(prodById(x.pid)||{}).category||categorize(x.name)}))};
+    state.draft={editId:r.id,chave:r.chave||'',store:r.store||'',date:r.date,total:r.read||0,img:'',text:'',unread:[],
+      items:ps.map(x=>({ean:x.ean||'',name:x.name,origName:x.name,pid:x.pid,raw:x.raw||'',qty:x.qty,unit:x.unit,price:x.price,total:x.total,cat:(prodById(x.pid)||{}).category||categorize(x.name)}))};
     openReview()},
   recdel:async b=>{const id=b.dataset.id;if(await ask('Excluir esta nota e os preços dela?','Excluir',true)){deleteReceipt(id);closeModal();render();toast('Nota excluída')}},
   close:()=>closeModal(),
@@ -939,9 +970,9 @@ const A={
   cmptake:()=>{const x=state.cmp&&db.shop.find(y=>y.id===state.cmp.item);if(x){x.done=true;save()}A.cmpback();toast('Riscado da lista')},
   shopsug:b=>shopAdd(b.dataset.name,b.dataset.id),
   shopclear:async()=>{if(await ask('Limpar a lista de compras?','Limpar',true)){db.shop=[];save();render();toast('Lista limpa')}},
-  gok:b=>{const p=prodById(b.dataset.id),k=b.dataset.k;if(!p)return;p.pending=p.pending.filter(x=>x.key!==k);if(!p.aliases.includes(k))p.aliases.push(k);db.purchases.forEach(x=>{if(x.pid===p.id&&x.key===k)x.how='ok'});save();render();toast('Agrupamento confirmado')},
+  gok:b=>{const p=prodById(b.dataset.id),k=b.dataset.k;if(!p)return;const pe=p.pending.find(x=>x.key===k);if(pe&&pe.ean&&!prodByEan(pe.ean))(p.eans=p.eans||[]).push(pe.ean);p.pending=p.pending.filter(x=>x.key!==k);if(!p.aliases.includes(k))p.aliases.push(k);db.purchases.forEach(x=>{if(x.pid===p.id&&x.key===k)x.how='ok'});save();render();toast('Agrupamento confirmado')},
   gsplit:b=>{const p=prodById(b.dataset.id),k=b.dataset.k;if(!p)return;const x=p.pending.find(y=>y.key===k);p.pending=p.pending.filter(y=>y.key!==k);
-    const np={id:uid(),name:x?x.name:k,category:p.category,aliases:[k],pending:[]};db.products.push(np);db.purchases.forEach(y=>{if(y.pid===p.id&&y.key===k){y.pid=np.id;y.how='ok'}});
+    const np={id:uid(),name:x?x.name:k,category:p.category,aliases:[k],pending:[],eans:x&&x.ean?[x.ean]:[]};db.products.push(np);db.purchases.forEach(y=>{if(y.pid===p.id&&y.key===k){y.pid=np.id;y.how='ok'}});
     (db.rejected[k]=db.rejected[k]||[]).push(p.id);db.alerts=db.alerts.filter(a=>!(a.pid===p.id&&db.purchases.some(y=>y.rid===a.rid&&y.pid===np.id)));save();render();toast('Itens separados')},
   cpjson:()=>copy(JSON.stringify(db),'Backup'),dljson:()=>download('econota-backup-'+today()+'.json',JSON.stringify(db),'application/json'),
   cpcsv:()=>copy(csv(),'CSV'),dlcsv:()=>download('econota-compras-'+today()+'.csv','\ufeff'+csv(),'text/csv'),
@@ -954,7 +985,7 @@ const A={
   revLine:b=>{const d=state.draft,l=d.unread[+b.dataset.i];d.unread.splice(+b.dataset.i,1);const mm=l.match(/(\d+[.,]\d{2})(?!.*\d+[.,]\d{2})/);const t=mm?num(mm[1]):NaN;
     d.items.push({...mkItem({raw:cleanDesc(l.replace(/\s*(\d+[.,]\d{2}).*$/,''))||l,qty:1,unit:'un',price:t,total:t}),check:true});$('#rv-rows').innerHTML=d.items.map(rowHtml).join('');$('#rv-un').innerHTML=unreadHtml();updSum();toast('Item adicionado no fim da lista')},
   revAdd:()=>{state.draft.items.push(mkItem({raw:'',qty:1,unit:'un',price:NaN,total:NaN}));$('#rv-rows').innerHTML=state.draft.items.map(rowHtml).join('');const ins=document.querySelectorAll('#rv-rows .rv1 input');ins[ins.length-1].focus();updSum()},
-  revSave:()=>{const rec=saveReceipt(state.draft);if(!rec){toast('Preencha ao menos um item com nome e total');return}state.draft=null;closeModal();state.ar=rec.id;
+  revSave:()=>{const rec=saveReceipt(state.draft);if(!rec){toast('Preencha ao menos um item com nome e total');return}if(rec.dup){state.draft=null;closeModal();showDup(rec.dup);return}state.draft=null;closeModal();state.ar=rec.id;
     if(rec.edited){go('notas');toast('Nota atualizada');return}
     if(rec.alerts){go('alertas');toast(`Nota salva · ${rec.alerts} ${rec.alerts>1?'preços mudaram':'preço mudou'}`)}else{go('notas');toast('Nota salva')}},
 };
@@ -973,6 +1004,7 @@ const IN={
   shopchk:t=>{const x=db.shop.find(y=>y.id===t.dataset.id);if(x){x.done=t.checked;save();render()}},
   shopq:t=>{const g=shopSuggest(t.value);$('#shopsug').innerHTML=g.map(p=>`<button type="button" data-act="shopsug" data-id="${p.id}" data-name="${esc(p.name)}">+ ${esc(p.name)}</button>`).join('')},
   rvDate:t=>{state.draft.date=t.value},
+  rvStore:t=>{state.draft.store=t.value},
   rv:t=>{const row=t.closest('.rv'),it=state.draft.items[+row.dataset.i],f=t.dataset.f;
     if(f==='name'||f==='unit')it[f]=t.value;else if(f==='cat'){it.cat=t.value;it.catTouched=true}
     else{it[f]=num(t.value);const q=num(it.qty)>0?num(it.qty):1;
