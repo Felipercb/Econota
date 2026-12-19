@@ -762,11 +762,12 @@ V.mercado=()=>{
   <div class="card" style="margin-top:12px" id="mq-res">${prodRows(state.mq,'msel')}</div>`;
   const st=stats(p.id),pkg=st.base!=='un'&&st.unit==='un'&&st.size;
   return `<button class="ghost sm" data-act="munsel">← Trocar item</button>
-  <div class="card" style="margin-top:12px"><h2>${esc(p.name)}</h2><p class="mut" style="margin:6px 0 0">Você costuma pagar <b style="color:var(--ink)">${priceLabel(st)}</b> · mínimo ${money(pkg?st.min*st.size.v:st.min)}</p>
+  ${mcard(p)}`;
+};
+function mcard(p){const st=stats(p.id),pkg=st.base!=='un'&&st.unit==='un'&&st.size;return `  <div class="card" style="margin-top:12px"><h2>${esc(p.name)}</h2><p class="mut" style="margin:6px 0 0">Você costuma pagar <b style="color:var(--ink)">${priceLabel(st)}</b> · mínimo ${money(pkg?st.min*st.size.v:st.min)}</p>
   ${pkg?`<label class="f">Como está o preço na etiqueta?<select id="mm" data-in="mcalc"><option value="pkg">Preço da embalagem (${esc(st.size.label)})</option><option value="base">Preço por ${st.base}</option></select></label>`:''}
   <label class="f">Preço ${pkg?'':st.base==='un'?'da unidade':'por '+st.base} agora (R$)<input id="mp" class="money" inputmode="numeric" placeholder="0,00" data-in="mcalc" style="font-size:24px;font-weight:800;min-height:60px" autocomplete="off"></label>
-  <div id="mres"></div></div>`;
-};
+  <div id="mres"></div></div>`}
 function mcalc(){
   const p=prodById(state.msel);if(!p)return;const st=stats(p.id),pkg=st.base!=='un'&&st.unit==='un'&&st.size;
   const v=num($('#mp').value),mode=$('#mm')?$('#mm').value:'base',out=$('#mres');
@@ -774,7 +775,7 @@ function mcalc(){
   const np=pkg&&mode==='pkg'?v/st.size.v:v,d=(np-st.avg)/st.avg;
   const cls=d<=-.03?'v-good':d>=.03?'v-bad':'v-eq',t=d<=-.03?'Bom preço':d>=.03?'Acima da média':'Na média';
   const k=pkg&&mode==='pkg'?st.size.v:1;
-  out.innerHTML=`<div class="verdict ${cls}"><div class="big">${pct(d)}</div><b>${t}</b><p style="margin:6px 0 0">Média ${money(st.avg*k)} · você economiza ${d<0?money((st.avg-np)*k):money(0)}${np<st.min-1e-9?' · menor preço que você já viu!':''}</p></div>`;
+  out.innerHTML=`<div class="verdict ${cls}"><div class="big">${pct(d)}</div><b>${t}</b><p style="margin:6px 0 0">Média ${money(st.avg*k)} · ${d<0?'você economiza '+money((st.avg-np)*k):money((np-st.avg)*k)+' acima da média'}${np<st.min-1e-9?' · menor preço que você já viu!':''}</p></div>`;
 }
 /* lista de compras manual: o usuário monta a lista, risca no mercado e limpa ao terminar */
 function shopMatch(name){const hit=lookup(name);if(hit)return hit.p;const t=toks(name);if(!t.length)return null;
@@ -789,7 +790,7 @@ V.lista=()=>{
   const L=db.shop,pend=L.filter(x=>!x.done),done=L.filter(x=>x.done);
   const row=x=>{const r=shopRef(x);return `<div class="sl${x.done?' done':''}"><input type="checkbox" class="chk" data-in="shopchk" data-id="${x.id}" ${x.done?'checked':''} aria-label="Marcar ${esc(x.name)}">
     <button class="it" data-act="shoptoggle" data-id="${x.id}"><span class="grow"><b class="nm">${esc(x.name)}</b>${x.qty>1?` <small class="mut">× ${x.qty}</small>`:''}${r?`<br><small class="mut">Você costuma pagar ${r.txt}</small>`:''}</span></button>
-    ${r&&!x.done?`<button class="ib2" data-act="shopprice" data-id="${r.p.id}" aria-label="Conferir preço de ${esc(x.name)}">${I.cart}</button>`:''}
+    ${r&&!x.done?`<button class="ib2" data-act="shopprice" data-id="${r.p.id}" data-item="${x.id}" aria-label="Conferir preço de ${esc(x.name)}">${I.cart}</button>`:''}
     <button class="ib2 del" data-act="shopdel" data-id="${x.id}" aria-label="Remover ${esc(x.name)}">×</button></div>`};
   return `<div class="ttl"><div><h2>Lista de compras</h2><p>Monte sua lista e vá riscando no mercado</p></div></div>
   <form class="shopadd" id="shopf" autocomplete="off"><input class="in" id="shopin" placeholder="Adicionar item (ex.: arroz)" maxlength="60" data-in="shopq" aria-label="Novo item"><button class="btn pri" aria-label="Adicionar">+</button></form>
@@ -930,7 +931,12 @@ const A={
   gm:b=>{state.gm=b.dataset.k;render()},
   shoptoggle:b=>{const x=db.shop.find(y=>y.id===b.dataset.id);if(x){x.done=!x.done;save();render()}},
   shopdel:b=>{db.shop=db.shop.filter(y=>y.id!==b.dataset.id);save();render()},
-  shopprice:b=>{state.msel=b.dataset.id;go('mercado');setTimeout(()=>{const i=$('#mp');i&&i.focus()},60)},
+  shopprice:b=>{const p=prodById(b.dataset.id);if(!p)return;state.cmp={item:b.dataset.item,prev:state.msel};state.msel=p.id;$('#v-mercado').innerHTML='';
+    openModal(`<div class="sheet" id="cmp"><div class="sh-head"><button class="ghost sm" data-act="cmpback">← Lista</button><b>Conferir preço</b><span style="width:76px"></span></div>
+    <div class="sh-body">${mcard(p)}<div class="btns2" style="margin-top:4px"><button class="ghost" data-act="cmpback">Voltar à lista</button><button class="btn pri" data-act="cmptake">Pegar e riscar</button></div></div></div>`,true);
+    setTimeout(()=>{const i=$('#mp');i&&i.focus()},80)},
+  cmpback:()=>{closeModal();if(state.cmp){state.msel=state.cmp.prev||null;state.cmp=null}render()},
+  cmptake:()=>{const x=state.cmp&&db.shop.find(y=>y.id===state.cmp.item);if(x){x.done=true;save()}A.cmpback();toast('Riscado da lista')},
   shopsug:b=>shopAdd(b.dataset.name,b.dataset.id),
   shopclear:async()=>{if(await ask('Limpar a lista de compras?','Limpar',true)){db.shop=[];save();render();toast('Lista limpa')}},
   gok:b=>{const p=prodById(b.dataset.id),k=b.dataset.k;if(!p)return;p.pending=p.pending.filter(x=>x.key!==k);if(!p.aliases.includes(k))p.aliases.push(k);db.purchases.forEach(x=>{if(x.pid===p.id&&x.key===k)x.how='ok'});save();render();toast('Agrupamento confirmado')},
@@ -979,7 +985,7 @@ document.addEventListener('change',e=>{const t=e.target.closest('[data-in]');if(
 document.addEventListener('submit',e=>{if(e.target.id==='shopf'){e.preventDefault();shopAdd($('#shopin').value)}});
 for(const id of ['f-cam','f-gal'])$('#'+id).addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';readImage(f)});
 $('#f-imp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(f)importText(await f.text())});
-document.addEventListener('keydown',e=>{if($('#ob')&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){const ob=$('#ob'),i=Math.round(ob.scrollLeft/ob.clientWidth)+(e.key==='ArrowRight'?1:-1);ob.scrollTo({left:Math.max(0,Math.min(OB.length-1,i))*ob.clientWidth,behavior:'smooth'});return}if(e.key==='Escape'&&$('#modal').classList.contains('on')&&!state.draft&&!$('#nmf')){dlgRes?A.dlgNo():closeModal()}});
+document.addEventListener('keydown',e=>{if($('#ob')&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){const ob=$('#ob'),i=Math.round(ob.scrollLeft/ob.clientWidth)+(e.key==='ArrowRight'?1:-1);ob.scrollTo({left:Math.max(0,Math.min(OB.length-1,i))*ob.clientWidth,behavior:'smooth'});return}if(e.key==='Escape'&&$('#cmp'))A.cmpback();else if(e.key==='Escape'&&$('#modal').classList.contains('on')&&!state.draft&&!$('#nmf')){dlgRes?A.dlgNo():closeModal()}});
 
 /* ---------- início ---------- */
 applyTheme();
@@ -993,7 +999,7 @@ if(NAT){
   Native.ready(db.settings.theme==='dark');
   Native.onBack(()=>{
     if($('#prog').classList.contains('on'))return;
-    if($('#modal').classList.contains('on')){if($('#nmf'))return;if($('#ob'))endOnboarding();else if(dlgRes)A.dlgNo();else if(state.draft)A.revCancel();else closeModal();return}
+    if($('#modal').classList.contains('on')){if($('#nmf'))return;if($('#cmp')){A.cmpback();return}if($('#ob'))endOnboarding();else if(dlgRes)A.dlgNo();else if(state.draft)A.revCancel();else closeModal();return}
     if(state.tab==='precos'&&state.sel){state.sel=null;render();return}
     if(state.tab==='mercado'&&state.msel){state.msel=null;render();return}
     if(state.tab!=='notas'){go('notas');return}
