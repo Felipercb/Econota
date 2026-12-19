@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Econota</string>
+    <string name="title_activity_main">Econota</string>
+    <string name="package_name">com.felipercb.econota</string>
+    <string name="custom_url_scheme">com.felipercb.econota</string>
+</resources>

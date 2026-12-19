@@ -1,0 +1,11 @@
+{
+  "appId": "com.felipercb.econota",
+  "appName": "Econota",
+  "webDir": "www",
+  "android": { "backgroundColor": "#0a7a43" },
+  "plugins": {
+    "CapacitorHttp": { "enabled": true },
+    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#0a7a43", "showSpinner": false, "androidScaleType": "CENTER_CROP" },
+    "StatusBar": { "backgroundColor": "#075f34", "style": "DARK", "overlaysWebView": false }
+  }
+}
