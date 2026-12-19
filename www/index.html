@@ -124,6 +124,12 @@ details.img img{width:100%;border-radius:12px;margin-top:8px}
 .verdict .big{font-size:42px}
 .v-good{background:var(--gs);color:var(--gd)}.v-bad{background:var(--ups);color:var(--up)}.v-eq{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
 .chk{width:26px;height:26px;accent-color:var(--g);flex:none}
+.shopadd{display:flex;gap:8px;margin-bottom:10px}.shopadd .in{margin:0;background:var(--card);box-shadow:var(--sh)}.shopadd .btn{min-width:54px;font-size:24px;padding:0}
+#shopsug{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}#shopsug:empty{display:none}
+#shopsug button{border:1px solid var(--line);background:var(--card);border-radius:99px;min-height:40px;padding:6px 14px;font-weight:700;font-size:14px}
+.sl .it{flex:1}.ib2{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;flex:none;color:var(--g);font-size:22px;padding:0}
+.ib2 svg{width:20px;height:20px}.ib2.del{color:var(--mut)}
+.sl.done .nm{text-decoration:line-through;opacity:.5}
 .done .nm{text-decoration:line-through;opacity:.55}
 .hb{display:grid;grid-template-columns:8em minmax(0,1fr) auto;gap:10px;align-items:center;margin:10px 0;font-size:14px}
 .hb .bar{height:12px}
@@ -157,7 +163,8 @@ body.dark .dash{background:radial-gradient(140% 120% at 100% 0%,#127a45 0%,#0a54
 .chip.good{background:var(--acc);color:var(--accd)}.chip.bad{background:#ffd9d2;color:#9b2414}
 .ring{width:92px;height:92px;flex:none;display:grid;place-items:center;position:relative;border:0;background:none;color:#fff;padding:0}
 .ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
-.ring b{font-size:18px;font-weight:800;line-height:1}.ring small{display:block;font-size:11px;opacity:.8;font-weight:600;margin-top:2px}
+.ring>span{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:60px;text-align:center;overflow:hidden}
+.ring b{font-size:17px;font-weight:800;line-height:1;white-space:nowrap}.ring small{display:block;font-size:10px;line-height:1.15;opacity:.85;font-weight:700;margin-top:3px;white-space:nowrap}
 .qrb{width:100%;margin-top:18px;min-height:64px;font-size:18px;justify-content:flex-start;padding:10px 18px;gap:14px;background:var(--acc);color:var(--accd);box-shadow:0 6px 18px rgb(197 242 91/.35)}
 .qrb svg{width:30px;height:30px}.qrb span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2}.qrb small{font-size:13px;font-weight:600;opacity:.75}
 .dash .btn.alt{background:rgb(255 255 255/.12);color:#fff;border:1px solid rgb(255 255 255/.25);min-height:50px}
@@ -256,11 +263,11 @@ body.dark .q1{background:#12301f;color:#5fd897}body.dark .q2{background:#26300f;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='notaesperta.v1';
-const blank=()=>({v:1,learn:{},products:[],purchases:[],receipts:[],alerts:[],rejected:{},checks:{},settings:{theme:'light',budget:0}});
+const blank=()=>({v:1,learn:{},shop:[],products:[],purchases:[],receipts:[],alerts:[],rejected:{},checks:{},settings:{theme:'light',budget:0}});
 let db=null;
 try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!db||!Array.isArray(db.products))db=blank();
-db.settings={theme:'light',budget:0,...(db.settings||{})};db.rejected=db.rejected||{};db.checks=db.checks||{};db.learn=db.learn||{};
+db.settings={theme:'light',budget:0,...(db.settings||{})};db.rejected=db.rejected||{};db.shop=Array.isArray(db.shop)?db.shop:[];db.learn=db.learn||{};
 let storageOk=true;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));storageOk=true}catch(e){storageOk=false}}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -356,13 +363,16 @@ function priceLabel(st){if(st.base==='un')return money(st.avg)+' /un';if(st.unit
 function saveReceipt(d){
   const items=d.items.filter(i=>String(i.name).trim()&&num(i.total)>0);
   if(!items.length)return null;
-  const rid=uid(),date=d.date||today(),t0=Date.now();
+  const ed=d.editId&&db.receipts.find(r=>r.id===d.editId);
+  if(ed){db.receipts=db.receipts.filter(r=>r.id!==ed.id);db.purchases=db.purchases.filter(x=>x.rid!==ed.id);db.alerts=db.alerts.filter(a=>a.rid!==ed.id)}
+  const rid=ed?ed.id:uid(),date=d.date||today(),t0=ed?ed.t:Date.now();
   const rec={id:rid,date,n:items.length,total:0,read:num(d.total)||0,t:t0};
   const alerts=[];
   items.forEach((it,k)=>{
     const name=String(it.name).trim();
     if(it.raw&&name!==friendly(it.raw))db.learn[norm(it.raw)]=name;
-    const {p,how}=findProduct(name,it.cat);
+    const keep=it.pid&&prodById(it.pid)&&name===it.origName;
+    const {p,how}=keep?{p:prodById(it.pid),how:'ok'}:findProduct(name,it.cat);
     if(how==='ok'&&it.cat&&it.cat!==p.category&&it.catTouched)p.category=it.cat;
     const qty=num(it.qty)>0?num(it.qty):1,total=num(it.total);let price=num(it.price);if(!(price>0))price=total/qty;
     const u=normP(it.unit,price,name);
@@ -372,7 +382,9 @@ function saveReceipt(d){
     if(prev&&prev.np>0){const c=(u.np-prev.np)/prev.np;if(Math.abs(c)>=.01)alerts.push({id:uid(),rid,pid:p.id,prev:prev.np,now:u.np,base:u.base,pct:c,date,pdate:prev.date})}
   });
   rec.total=Math.round(rec.total*100)/100;
-  db.receipts.push(rec);db.alerts.push(...alerts);rec.alerts=alerts.length;save();return rec;
+  db.receipts.push(rec);db.alerts.push(...alerts);rec.alerts=alerts.length;
+  if(ed){const live=new Set(db.purchases.map(x=>x.pid));db.products=db.products.filter(x=>live.has(x.id));rec.edited=true}
+  save();return rec;
 }
 function deleteReceipt(rid){
   db.receipts=db.receipts.filter(r=>r.id!==rid);db.purchases=db.purchases.filter(p=>p.rid!==rid);db.alerts=db.alerts.filter(a=>a.rid!==rid);
@@ -634,7 +646,7 @@ function render(){
   const f=V[state.tab];if(f)$('#v-'+state.tab).innerHTML=f();
   if(state.tab==='precos')drawCharts();
   const last=db.receipts.slice().sort(byDate).at(-1);
-  const n=last?db.alerts.filter(a=>a.rid===last.id&&a.pct>0).length:0;
+  const n=last?db.alerts.filter(a=>a.rid===last.id&&a.pct>0&&!a.seen).length:0;
   const b=$('#abd');b.hidden=!n;b.textContent=n;
 }
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)}
@@ -666,24 +678,24 @@ const V={};
 V.notas=()=>{
   const k=monthKey(today()),sp=spentIn(k),bud=db.settings.budget,r=bud?sp/bud:0;
   const recs=db.receipts.slice().sort(byDate).reverse(),sv=monthSavings(k);
-  const last=recs[0],ups=last?db.alerts.filter(a=>a.rid===last.id&&a.pct>0).length:0,due=listData().filter(x=>x.left<=3).length;
+  const last=recs[0],ups=last?db.alerts.filter(a=>a.rid===last.id&&a.pct>0&&!a.seen).length:0,shopLeft=db.shop.filter(x=>!x.done).length;
   const C=2*Math.PI*40,fill=bud?Math.min(1,r):0,rc=r>=1?'#ff8a7a':r>=.8?'#ffd36b':'#c5f25b';
   const chip=sv.n?(sv.net>=.5?`<span class="chip good">▼ Economizou ${money(sv.net)}</span>`:sv.net<=-.5?`<span class="chip bad">▲ ${money(-sv.net)} a mais</span>`:'<span class="chip">Preços estáveis</span>'):`<span class="chip">${recs.length?recs.length+' '+(recs.length>1?'notas salvas':'nota salva'):'Nenhuma nota ainda'}</span>`;
   const tile=(act,tab,ic,q,t,n)=>`<button data-act="${act}" data-tab="${tab}"><span class="qi ${q}">${ic}</span>${t}${n?`<span class="n">${n}</span>`:''}</button>`;
   return `<section class="dash">
   <div class="dtop"><div class="grow"><div class="hi">${state.greet||'Olá'}${db.settings.name?', '+esc(db.settings.name):''}!</div><div class="lbl">Gasto em ${MFULL[+k.slice(5)-1]}</div><div class="amt">${money(sp)}</div>${chip}</div>
-  <button class="ring" data-act="tab" data-tab="gastos" aria-label="${bud?'Orçamento usado: '+Math.round(r*100)+'%':'Definir orçamento mensal'}"><svg viewBox="0 0 92 92"><circle cx="46" cy="46" r="40" fill="none" stroke="rgb(255 255 255/.16)" stroke-width="9"/>${fill>0?`<circle cx="46" cy="46" r="40" fill="none" stroke="${rc}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C*fill).toFixed(1)} ${C.toFixed(1)}"/>`:''}</svg><span>${bud?`<b>${Math.round(r*100)}%</b><small>do orçamento</small>`:'<b>+</b><small>orçamento</small>'}</span></button></div>
+  <button class="ring" data-act="tab" data-tab="gastos" aria-label="${bud?'Orçamento usado: '+Math.round(r*100)+'%':'Definir orçamento mensal'}"><svg viewBox="0 0 92 92"><circle cx="46" cy="46" r="40" fill="none" stroke="rgb(255 255 255/.16)" stroke-width="9"/>${fill>0?`<circle cx="46" cy="46" r="40" fill="none" stroke="${rc}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C*fill).toFixed(1)} ${C.toFixed(1)}"/>`:''}</svg><span>${bud?`<b>${Math.min(999,Math.round(r*100))}%</b><small>${r>=1?'estourou':'usado'}</small>`:'<b>+</b><small>orçamento</small>'}</span></button></div>
   <button class="btn go qrb" data-act="qr"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h3v-3"/></svg><span>Ler QR Code da nota<small>Mais rápido e sem erros</small></span></button>
   <button class="btn alt wide mb" data-act="manual" style="margin-top:10px"><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>Digitar itens<small>Ideal para compras pequenas</small></span></button>
   <p class="alt-src">Nota sem QR Code? <button class="lnk" data-act="cam">Tirar foto</button> ou <button class="lnk" data-act="gal">escolher da galeria</button></p></section>
   <div class="qa">
   ${tile('tab','mercado',I.cart,'q1','Mercado')}
-  ${tile('tab','lista',I.list,'q2','Lista',due)}
+  ${tile('tab','lista',I.list,'q2',shopLeft?'Lista ('+shopLeft+')':'Lista')}
   ${tile('tab','precos',I.srch,'q3','Preços')}
   ${tile('tab','alertas',I.up,'q4','Alertas',ups)}
   </div>
   ${storageOk?'':'<p class="warn">Este navegador não está guardando dados. Use o backup em Configurações para não perder suas notas.</p>'}
-  ${recs.length&&due?`<div class="card ins">${ILL.cart}<div class="grow"><b>${due} ${due>1?'itens devem acabar':'item deve acabar'} em breve</b><br><small class="mut">Veja a lista com o preço máximo a pagar.</small></div><button class="btn sec sm" data-act="tab" data-tab="lista">Ver</button></div>`:''}
+  ${shopLeft?`<div class="card ins">${ILL.cart}<div class="grow"><b>${shopLeft} ${shopLeft>1?'itens':'item'} na sua lista</b><br><small class="mut">Estimativa: ${money(shopEstimate())}</small></div><button class="btn sec sm" data-act="tab" data-tab="lista">Abrir</button></div>`:''}
   <div class="card"><div class="sec-h"><h3>Notas recentes</h3>${recs.length>5?`<small class="mut">${recs.length} no total</small>`:''}</div>
   ${recs.length?`<div class="list">${recs.map(r=>`<div><button class="it" data-act="rec" data-id="${r.id}"><span class="rc">${I.rec}</span><span class="grow"><b>${fdate(r.date)}</b><br><small class="mut">${r.n} ${r.n>1?'itens':'item'}${r.alerts?` · ${r.alerts} ${r.alerts>1?'mudanças':'mudança'} de preço`:''}</small></span><b>${money(r.total)}</b></button></div>`).join('')}</div>`
   :empty(ILL.rec,'Nenhuma nota ainda','Escaneie seu primeiro cupom para começar o histórico de preços.')}</div>`;
@@ -692,6 +704,7 @@ V.alertas=()=>{
   const recs=db.receipts.slice().sort(byDate).reverse();
   if(!recs.length)return `<div class="ttl"><div><h2>Alertas de preço</h2><p>O que mudou desde a última compra</p></div></div><div class="card">${empty(ILL.up,'Sem alertas ainda','Quando você salvar uma nota com itens já comprados antes, as altas e quedas aparecem aqui.')}</div>`;
   const rid=state.ar&&recs.some(r=>r.id===state.ar)?state.ar:recs[0].id;state.ar=rid;
+  let seenNow=false;db.alerts.forEach(a=>{if(a.rid===rid&&!a.seen){a.seen=true;seenNow=true}});if(seenNow)save();
   const al=db.alerts.filter(a=>a.rid===rid),up=al.filter(a=>a.pct>0).sort((a,b)=>b.pct-a.pct),dn=al.filter(a=>a.pct<0).sort((a,b)=>a.pct-b.pct);
   const row=a=>{const p=prodById(a.pid);return `<div><button class="it" data-act="prod" data-id="${a.pid}"><span class="grow"><b>${esc(p?p.name:'Produto')}</b><br><small class="mut">${money(a.prev)} → ${money(a.now)} ${BASEL[a.base]} · antes em ${fdate(a.pdate||a.date)}</small></span><span class="pill ${a.pct>0?'p-up':'p-dn'}">${pct(a.pct)}</span></button></div>`};
   return `<div class="ttl"><div><h2>Alertas de preço</h2><p>O que mudou desde a última compra</p></div></div>
@@ -763,31 +776,34 @@ function mcalc(){
   const k=pkg&&mode==='pkg'?st.size.v:1;
   out.innerHTML=`<div class="verdict ${cls}"><div class="big">${pct(d)}</div><b>${t}</b><p style="margin:6px 0 0">Média ${money(st.avg*k)} · você economiza ${d<0?money((st.avg-np)*k):money(0)}${np<st.min-1e-9?' · menor preço que você já viu!':''}</p></div>`;
 }
-function listData(){
-  const out=[],tn=dnum(today());
-  for(const p of db.products){
-    const dates=[...new Set(db.purchases.filter(x=>x.pid===p.id).map(x=>x.date))].sort();if(dates.length<2)continue;
-    let g=0;for(let i=1;i<dates.length;i++)g+=dnum(dates[i])-dnum(dates[i-1]);
-    const gap=Math.max(1,Math.round(g/(dates.length-1))),last=dates.at(-1),left=dnum(last)+gap-tn;
-    out.push({p,gap,last,left,st:stats(p.id)});
-  }
-  return out.sort((a,b)=>a.left-b.left);
-}
+/* lista de compras manual: o usuário monta a lista, risca no mercado e limpa ao terminar */
+function shopMatch(name){const hit=lookup(name);if(hit)return hit.p;const t=toks(name);if(!t.length)return null;
+  const cnt={};db.purchases.forEach(x=>cnt[x.pid]=(cnt[x.pid]||0)+1);
+  const c=db.products.filter(p=>{const pt=toks(p.name);return t.every(w=>pt.some(v=>v.startsWith(w)||w.startsWith(v)&&v.length>=4))}).sort((a,b)=>(cnt[b.id]||0)-(cnt[a.id]||0));return c[0]||null}
+function shopRef(it){const p=it.pid&&prodById(it.pid)||shopMatch(it.name);if(!p)return null;const st=stats(p.id);if(!st)return null;
+  const kg=st.unit==='kg'||st.unit==='L';return {p,st,txt:kg?money(st.avg)+BASEL[st.base]:money(st.avgPkg),val:kg?st.avg:st.avgPkg}}
+function shopEstimate(){return db.shop.filter(x=>!x.done).reduce((a,x)=>{const r=shopRef(x);return a+(r?r.val*(x.qty||1):0)},0)}
+function shopSuggest(q){const n=norm(q);if(n.length<2)return [];const have=new Set(db.shop.map(x=>norm(x.name)));
+  return db.products.filter(p=>norm(p.name).includes(n)&&!have.has(norm(p.name))).slice(0,5)}
 V.lista=()=>{
-  const L=listData();
-  if(!L.length)return `<div class="ttl"><div><h2>Lista inteligente</h2><p>Sugestões pelo seu ritmo de compra</p></div></div><div class="card">${empty(ILL.list,'Ainda aprendendo sua rotina','A lista aparece quando um item for comprado em pelo menos 2 notas de datas diferentes. Notas salvas: '+db.receipts.length+'.')}</div>`;
-  const now=L.filter(x=>x.left<=3),soon=L.filter(x=>x.left>3&&x.left<=10),later=L.filter(x=>x.left>10);
-  const est=now.reduce((a,x)=>a+x.st.avgPkg*Math.max(1,Math.round(x.st.avgQty)),0);
-  const row=x=>{const ck=!!db.checks[x.p.id],q=x.st.unit==='kg'?fN(x.st.avgQty,3)+' kg':Math.max(1,Math.round(x.st.avgQty))+' un';
-    return `<div class="${ck?'done':''}"><input type="checkbox" class="chk" data-in="chk" data-id="${x.p.id}" ${ck?'checked':''} aria-label="Marcar ${esc(x.p.name)}"><button class="it" data-act="msel" data-id="${x.p.id}"><span class="grow"><b class="nm">${esc(x.p.name)}</b><br><small class="mut">${q} · a cada ~${x.gap} dias · ${x.left<0?`atrasado ${-x.left} d`:x.left===0?'hoje':`em ${x.left} d`}</small></span><span style="text-align:right"><small class="mut">pague até</small><br><b>${money(x.st.unit==='kg'?x.st.avg:x.st.avgPkg)}</b><small class="mut">${x.st.unit==='kg'?'/kg':''}</small></span></button></div>`};
-  return `<div class="ttl"><div><h2>Lista inteligente</h2><p>Sugestões pelo seu ritmo de compra</p></div></div>
-  <div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><span>Para comprar agora</span><b>${now.length} ${now.length===1?'item':'itens'}</b></div><div><span>Estimativa</span><b>${money(est)}</b></div></div>
-  ${now.length?`<div class="card"><h3>Comprar agora</h3><div class="list">${now.map(row).join('')}</div></div>`:''}
-  ${soon.length?`<div class="card"><h3>Nos próximos dias</h3><div class="list">${soon.map(row).join('')}</div></div>`:''}
-  ${later.length?`<div class="card"><details><summary>Mais tarde (${later.length})</summary><div class="list">${later.map(row).join('')}</div></details></div>`:''}
-  <div class="btns2"><button class="ghost" data-act="unchk">Desmarcar tudo</button><button class="ghost" data-act="tab" data-tab="mercado">Abrir modo mercado</button></div>
-  <p class="mut" style="font-size:14px">“Pague até” é a média do que você pagou. Toque num item para comparar com o preço da prateleira.</p>`;
+  const L=db.shop,pend=L.filter(x=>!x.done),done=L.filter(x=>x.done);
+  const row=x=>{const r=shopRef(x);return `<div class="sl${x.done?' done':''}"><input type="checkbox" class="chk" data-in="shopchk" data-id="${x.id}" ${x.done?'checked':''} aria-label="Marcar ${esc(x.name)}">
+    <button class="it" data-act="shoptoggle" data-id="${x.id}"><span class="grow"><b class="nm">${esc(x.name)}</b>${x.qty>1?` <small class="mut">× ${x.qty}</small>`:''}${r?`<br><small class="mut">Você costuma pagar ${r.txt}</small>`:''}</span></button>
+    ${r&&!x.done?`<button class="ib2" data-act="shopprice" data-id="${r.p.id}" aria-label="Conferir preço de ${esc(x.name)}">${I.cart}</button>`:''}
+    <button class="ib2 del" data-act="shopdel" data-id="${x.id}" aria-label="Remover ${esc(x.name)}">×</button></div>`};
+  return `<div class="ttl"><div><h2>Lista de compras</h2><p>Monte sua lista e vá riscando no mercado</p></div></div>
+  <form class="shopadd" id="shopf" autocomplete="off"><input class="in" id="shopin" placeholder="Adicionar item (ex.: arroz)" maxlength="60" data-in="shopq" aria-label="Novo item"><button class="btn pri" aria-label="Adicionar">+</button></form>
+  <div id="shopsug"></div>
+  ${L.length?`<div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><span>Faltam pegar</span><b>${pend.length} de ${L.length}</b></div><div><span>Estimativa</span><b>${money(shopEstimate())}</b></div></div>
+  <div class="card">${pend.length?`<div class="list">${pend.map(row).join('')}</div>`:'<p class="mut" style="margin:0">Tudo pego! Quando terminar, limpe a lista.</p>'}
+  ${done.length?`<h3 style="margin:14px 0 2px;font-size:15px;color:var(--mut)">No carrinho (${done.length})</h3><div class="list">${done.map(row).join('')}</div>`:''}</div>
+  <button class="ghost danger wide" data-act="shopclear">Limpar lista</button>`
+  :`<div class="card">${empty(ILL.list,'Sua lista está vazia','Adicione o que precisa comprar. No mercado, toque em cada item para riscar.')}</div>`}`;
 };
+function shopAdd(name,pid){name=String(name||'').trim().replace(/\s+/g,' ');if(!name)return;
+  const ex=db.shop.find(x=>norm(x.name)===norm(name));if(ex){ex.qty=(ex.qty||1)+1;ex.done=false}
+  else db.shop.push({id:uid(),name:name[0].toUpperCase()+name.slice(1),pid:pid||null,qty:1,done:false});
+  save();render();setTimeout(()=>{const i=$('#shopin');i&&i.focus()},30)}
 V.gastos=()=>{
   const ks=[...new Set(db.purchases.map(p=>monthKey(p.date)))].sort();const cur=monthKey(today());if(!ks.includes(cur))ks.push(cur);
   const k=state.gm&&ks.includes(state.gm)?state.gm:cur;state.gm=k;
@@ -831,7 +847,7 @@ function rowHtml(it,i){return `<div class="rv${it.check?' ck':''}" data-i="${i}"
  <select class="cat" data-in="rv" data-f="cat" aria-label="Categoria">${CATS.map(c=>`<option ${c===it.cat?'selected':''}>${c}</option>`).join('')}</select></div>`}
 function openReview(){
   const d=state.draft;if(!d)return;
-  openModal(`<div class="sheet"><div class="sh-head"><button class="ghost sm" data-act="revCancel">Cancelar</button><b>Revisar nota</b><button class="btn pri sm" data-act="revSave">Salvar</button></div>
+  openModal(`<div class="sheet"><div class="sh-head"><button class="ghost sm" data-act="revCancel">Cancelar</button><b>${d.editId?'Editar nota':'Revisar nota'}</b><button class="btn pri sm" data-act="revSave">Salvar</button></div>
   <div class="sh-body">
   ${d.warn?`<p class="warn">${esc(d.warn)}</p>`:''}
   ${d.discount>0?`<div class="warn">Esta nota teve ${money(d.discount)} de desconto no total, sem detalhar por item. <button class="btn sec sm" style="margin-top:8px;width:100%" data-act="revDisc">Distribuir o desconto entre os itens</button></div>`:''}
@@ -893,7 +909,12 @@ const A={
     d.items.forEach(i=>{if(num(i.total)>0){i.full=num(i.price);i.disc=r2(num(i.total)*(1-f));i.total=r2(num(i.total)*f);i.price=r2(i.total/(num(i.qty)||1))}});d.discount=0;openReview();toast('Desconto distribuído')},
   manual:()=>{state.draft={date:today(),total:0,img:'',text:'',items:[mkItem({raw:'',qty:1,unit:'un',price:NaN,total:NaN})]};openReview()},
   rec:b=>{const r=db.receipts.find(x=>x.id===b.dataset.id);if(!r)return;const ps=db.purchases.filter(p=>p.rid===r.id).sort(byDate);
-    openModal(`<h3>Nota de ${fdate(r.date)}</h3><p class="mut" style="margin:4px 0 8px">${r.n} itens · ${money(r.total)}</p><div class="list">${ps.map(x=>`<div><span class="grow">${esc((prodById(x.pid)||{}).name||x.name)}<br><small class="mut">${fN(x.qty,3)} ${x.unit} × ${money(x.price)}</small></span><b>${money(x.total)}</b></div>`).join('')}</div><div class="btns2"><button class="ghost danger" data-act="recdel" data-id="${r.id}">Excluir nota</button><button class="btn pri" data-act="close">Fechar</button></div>`)},
+    openModal(`<h3>Nota de ${fdate(r.date)}</h3><p class="mut" style="margin:4px 0 8px">${r.n} itens · ${money(r.total)}</p><div class="list">${ps.map(x=>`<div><span class="grow">${esc((prodById(x.pid)||{}).name||x.name)}<br><small class="mut">${fN(x.qty,3)} ${x.unit} × ${money(x.price)}</small></span><b>${money(x.total)}</b></div>`).join('')}</div><button class="btn pri wide" style="margin-top:14px" data-act="recedit" data-id="${r.id}"><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Editar nota</button><div class="btns2"><button class="ghost danger" data-act="recdel" data-id="${r.id}">Excluir nota</button><button class="ghost" data-act="close">Fechar</button></div>`)},
+  recedit:b=>{const r=db.receipts.find(x=>x.id===b.dataset.id);if(!r)return;
+    const ps=db.purchases.filter(x=>x.rid===r.id).sort(byDate);
+    state.draft={editId:r.id,date:r.date,total:r.read||0,img:'',text:'',unread:[],
+      items:ps.map(x=>({name:x.name,origName:x.name,pid:x.pid,raw:x.raw||'',qty:x.qty,unit:x.unit,price:x.price,total:x.total,cat:(prodById(x.pid)||{}).category||categorize(x.name)}))};
+    openReview()},
   recdel:async b=>{const id=b.dataset.id;if(await ask('Excluir esta nota e os preços dela?','Excluir',true)){deleteReceipt(id);closeModal();render();toast('Nota excluída')}},
   close:()=>closeModal(),
   home:()=>{closeModal();state.sel=state.msel=null;go('notas')},
@@ -907,7 +928,11 @@ const A={
   munsel:()=>{state.msel=null;render()},
   pesave:()=>{const p=prodById(state.sel);if(!p)return;const n=$('#pe-name').value.trim();if(n)p.name=n;p.category=$('#pe-cat').value;save();render();toast('Produto atualizado')},
   gm:b=>{state.gm=b.dataset.k;render()},
-  unchk:()=>{db.checks={};save();render()},
+  shoptoggle:b=>{const x=db.shop.find(y=>y.id===b.dataset.id);if(x){x.done=!x.done;save();render()}},
+  shopdel:b=>{db.shop=db.shop.filter(y=>y.id!==b.dataset.id);save();render()},
+  shopprice:b=>{state.msel=b.dataset.id;go('mercado');setTimeout(()=>{const i=$('#mp');i&&i.focus()},60)},
+  shopsug:b=>shopAdd(b.dataset.name,b.dataset.id),
+  shopclear:async()=>{if(await ask('Limpar a lista de compras?','Limpar',true)){db.shop=[];save();render();toast('Lista limpa')}},
   gok:b=>{const p=prodById(b.dataset.id),k=b.dataset.k;if(!p)return;p.pending=p.pending.filter(x=>x.key!==k);if(!p.aliases.includes(k))p.aliases.push(k);db.purchases.forEach(x=>{if(x.pid===p.id&&x.key===k)x.how='ok'});save();render();toast('Agrupamento confirmado')},
   gsplit:b=>{const p=prodById(b.dataset.id),k=b.dataset.k;if(!p)return;const x=p.pending.find(y=>y.key===k);p.pending=p.pending.filter(y=>y.key!==k);
     const np={id:uid(),name:x?x.name:k,category:p.category,aliases:[k],pending:[]};db.products.push(np);db.purchases.forEach(y=>{if(y.pid===p.id&&y.key===k){y.pid=np.id;y.how='ok'}});
@@ -918,12 +943,13 @@ const A={
   imppaste:()=>openModal(`<h3>Colar backup</h3><textarea class="in" id="imp-t" style="height:180px;font-size:13px;margin-top:10px" placeholder="Cole aqui o texto do backup"></textarea><div class="btns2"><button class="ghost" data-act="close">Cancelar</button><button class="btn pri" data-act="impgo">Restaurar</button></div>`),
   impgo:()=>importText($('#imp-t').value),
   wipe:async()=>{if(await ask('Apagar todas as notas, produtos e configurações? Não dá para desfazer.','Apagar tudo',true)){const th=db.settings.theme;db=blank();db.settings.theme=th;save();state.sel=state.msel=null;go('notas');toast('Dados apagados')}},
-  revCancel:async()=>{if(await ask('Descartar esta nota?','Descartar',true)){state.draft=null}else openReview()},
+  revCancel:async()=>{const ed=state.draft&&state.draft.editId;if(await ask(ed?'Descartar as alterações?':'Descartar esta nota?','Descartar',true)){state.draft=null}else openReview()},
   revDel:b=>{const i=+b.closest('.rv').dataset.i;state.draft.items.splice(i,1);$('#rv-rows').innerHTML=state.draft.items.map(rowHtml).join('');updSum()},
   revLine:b=>{const d=state.draft,l=d.unread[+b.dataset.i];d.unread.splice(+b.dataset.i,1);const mm=l.match(/(\d+[.,]\d{2})(?!.*\d+[.,]\d{2})/);const t=mm?num(mm[1]):NaN;
     d.items.push({...mkItem({raw:cleanDesc(l.replace(/\s*(\d+[.,]\d{2}).*$/,''))||l,qty:1,unit:'un',price:t,total:t}),check:true});$('#rv-rows').innerHTML=d.items.map(rowHtml).join('');$('#rv-un').innerHTML=unreadHtml();updSum();toast('Item adicionado no fim da lista')},
   revAdd:()=>{state.draft.items.push(mkItem({raw:'',qty:1,unit:'un',price:NaN,total:NaN}));$('#rv-rows').innerHTML=state.draft.items.map(rowHtml).join('');const ins=document.querySelectorAll('#rv-rows .rv1 input');ins[ins.length-1].focus();updSum()},
   revSave:()=>{const rec=saveReceipt(state.draft);if(!rec){toast('Preencha ao menos um item com nome e total');return}state.draft=null;closeModal();state.ar=rec.id;
+    if(rec.edited){go('notas');toast('Nota atualizada');return}
     if(rec.alerts){go('alertas');toast(`Nota salva · ${rec.alerts} ${rec.alerts>1?'preços mudaram':'preço mudou'}`)}else{go('notas');toast('Nota salva')}},
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const f=A[b.dataset.act];if(f){e.preventDefault();f(b,e)}});
@@ -938,7 +964,8 @@ const IN={
   ar:t=>{state.ar=t.value;render()},
   cfgname:t=>{const n=t.value.trim();db.settings.name=n?n[0].toUpperCase()+n.slice(1):'';save()},
   bud:t=>{const v=num(t.value);db.settings.budget=v>0?v:0;save()},
-  chk:t=>{if(t.checked)db.checks[t.dataset.id]=1;else delete db.checks[t.dataset.id];save();t.parentElement.classList.toggle('done',t.checked)},
+  shopchk:t=>{const x=db.shop.find(y=>y.id===t.dataset.id);if(x){x.done=t.checked;save();render()}},
+  shopq:t=>{const g=shopSuggest(t.value);$('#shopsug').innerHTML=g.map(p=>`<button type="button" data-act="shopsug" data-id="${p.id}" data-name="${esc(p.name)}">+ ${esc(p.name)}</button>`).join('')},
   rvDate:t=>{state.draft.date=t.value},
   rv:t=>{const row=t.closest('.rv'),it=state.draft.items[+row.dataset.i],f=t.dataset.f;
     if(f==='name'||f==='unit')it[f]=t.value;else if(f==='cat'){it.cat=t.value;it.catTouched=true}
@@ -949,6 +976,7 @@ const IN={
 };
 document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('money'))moneyMask(e.target);const t=e.target.closest('[data-in]');if(t&&IN[t.dataset.in]&&t.type!=='checkbox'&&t.tagName!=='SELECT')IN[t.dataset.in](t)});
 document.addEventListener('change',e=>{const t=e.target.closest('[data-in]');if(t&&IN[t.dataset.in]&&(t.type==='checkbox'||t.tagName==='SELECT'||t.dataset.in==='bud'))IN[t.dataset.in](t);if(t&&t.dataset.in==='bud')render()});
+document.addEventListener('submit',e=>{if(e.target.id==='shopf'){e.preventDefault();shopAdd($('#shopin').value)}});
 for(const id of ['f-cam','f-gal'])$('#'+id).addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';readImage(f)});
 $('#f-imp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(f)importText(await f.text())});
 document.addEventListener('keydown',e=>{if($('#ob')&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){const ob=$('#ob'),i=Math.round(ob.scrollLeft/ob.clientWidth)+(e.key==='ArrowRight'?1:-1);ob.scrollTo({left:Math.max(0,Math.min(OB.length-1,i))*ob.clientWidth,behavior:'smooth'});return}if(e.key==='Escape'&&$('#modal').classList.contains('on')&&!state.draft&&!$('#nmf')){dlgRes?A.dlgNo():closeModal()}});
