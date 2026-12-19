@@ -104,6 +104,7 @@ body.dark .hero{background:linear-gradient(140deg,#073a21,#0b5530 55%,#11713f)}
 .rv small{display:block;padding:0 8px 6px}
 .rv2{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr);gap:6px}
 .rv2 label{font-size:13px;color:var(--mut);font-weight:600}
+.money{text-align:right;font-variant-numeric:tabular-nums}
 .rv2 input,.rv2 select,.rv .cat{display:block;width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px;margin-top:2px}
 .rv .cat{margin-top:8px;font-size:14px}
 .un{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.un span{flex:1;font-family:ui-monospace,monospace;overflow-wrap:anywhere}
@@ -149,6 +150,7 @@ body.dark .dash{background:radial-gradient(140% 120% at 100% 0%,#127a45 0%,#0a54
 .dash::after{content:"";position:absolute;width:260px;height:260px;border-radius:50%;border:38px solid rgb(255 255 255/.05);right:-110px;bottom:-150px}
 .dash>*{position:relative;z-index:1}
 .dtop{display:flex;align-items:center;gap:14px}
+.dtop .hi{font-size:20px;font-weight:800;letter-spacing:-.02em;margin-bottom:4px}
 .dtop .lbl{font-size:14px;font-weight:600;opacity:.82}
 .dtop .amt{font-size:38px;font-weight:800;letter-spacing:-.04em;line-height:1.05;margin:2px 0 6px}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;padding:5px 10px;border-radius:99px;background:rgb(255 255 255/.14)}
@@ -156,6 +158,11 @@ body.dark .dash{background:radial-gradient(140% 120% at 100% 0%,#127a45 0%,#0a54
 .ring{width:92px;height:92px;flex:none;display:grid;place-items:center;position:relative;border:0;background:none;color:#fff;padding:0}
 .ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
 .ring b{font-size:18px;font-weight:800;line-height:1}.ring small{display:block;font-size:11px;opacity:.8;font-weight:600;margin-top:2px}
+.qrb{width:100%;margin-top:18px;min-height:64px;font-size:18px;justify-content:flex-start;padding:10px 18px;gap:14px;background:var(--acc);color:var(--accd);box-shadow:0 6px 18px rgb(197 242 91/.35)}
+.qrb svg{width:30px;height:30px}.qrb span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2}.qrb small{font-size:13px;font-weight:600;opacity:.75}
+.dash .btn.alt{background:rgb(255 255 255/.12);color:#fff;border:1px solid rgb(255 255 255/.25);min-height:50px}
+.mb{justify-content:flex-start;gap:14px;padding:8px 18px}.mb span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.2}.mb small{font-size:13px;font-weight:600;opacity:.75}
+.alt-src{margin:14px 0 2px;font-size:14px;opacity:.9;line-height:1.6}.dash .alt-src .lnk{display:inline;margin:0;min-height:0;padding:0;font-size:14px}
 .scan{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;margin-top:18px}
 .scan .btn{min-height:54px;font-size:16px;white-space:nowrap;padding:10px 12px}
 .scan .go{background:var(--acc);color:var(--accd);box-shadow:0 6px 18px rgb(197 242 91/.35)}
@@ -211,7 +218,7 @@ body.dark .q1{background:#12301f;color:#5fd897}body.dark .q2{background:#26300f;
 
 
 <header><div class="hd">
-  <div class="brand"><h1><svg class="wm-h" viewBox="-1 0 312 66" role="img" aria-label="Econota"><use href="#wordmark"/></svg></h1><small id="hgreet">Assistente de compras</small></div>
+  <button class="brand" data-act="home" aria-label="Ir para o início" style="all:unset;cursor:pointer;flex:1;line-height:1.15"><h1><svg class="wm-h" viewBox="-1 0 312 66" role="img" aria-label="Econota"><use href="#wordmark"/></svg></h1><small id="hgreet">Assistente de compras</small></button>
   <button class="ib" data-act="theme" id="thbtn" aria-label="Ativar modo escuro"></button>
   <button class="ib" data-act="tab" data-tab="ajustes" id="cfgbtn" aria-label="Configurações"><svg class="i" viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Configurações</span></button>
 </div></header>
@@ -664,11 +671,11 @@ V.notas=()=>{
   const chip=sv.n?(sv.net>=.5?`<span class="chip good">▼ Economizou ${money(sv.net)}</span>`:sv.net<=-.5?`<span class="chip bad">▲ ${money(-sv.net)} a mais</span>`:'<span class="chip">Preços estáveis</span>'):`<span class="chip">${recs.length?recs.length+' '+(recs.length>1?'notas salvas':'nota salva'):'Nenhuma nota ainda'}</span>`;
   const tile=(act,tab,ic,q,t,n)=>`<button data-act="${act}" data-tab="${tab}"><span class="qi ${q}">${ic}</span>${t}${n?`<span class="n">${n}</span>`:''}</button>`;
   return `<section class="dash">
-  <div class="dtop"><div class="grow"><div class="lbl">${state.greet?state.greet+'! ':''}Gasto em ${MFULL[+k.slice(5)-1]}</div><div class="amt">${money(sp)}</div>${chip}</div>
+  <div class="dtop"><div class="grow"><div class="hi">${state.greet||'Olá'}${db.settings.name?', '+esc(db.settings.name):''}!</div><div class="lbl">Gasto em ${MFULL[+k.slice(5)-1]}</div><div class="amt">${money(sp)}</div>${chip}</div>
   <button class="ring" data-act="tab" data-tab="gastos" aria-label="${bud?'Orçamento usado: '+Math.round(r*100)+'%':'Definir orçamento mensal'}"><svg viewBox="0 0 92 92"><circle cx="46" cy="46" r="40" fill="none" stroke="rgb(255 255 255/.16)" stroke-width="9"/>${fill>0?`<circle cx="46" cy="46" r="40" fill="none" stroke="${rc}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(C*fill).toFixed(1)} ${C.toFixed(1)}"/>`:''}</svg><span>${bud?`<b>${Math.round(r*100)}%</b><small>do orçamento</small>`:'<b>+</b><small>orçamento</small>'}</span></button></div>
-  ${NAT?`<div class="scan"><button class="btn go" data-act="qr"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h3v-3"/></svg>Ler QR Code</button><button class="btn alt" data-act="cam"><svg class="i" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></svg>Foto</button></div>
-  <div class="row" style="gap:18px"><button class="lnk" data-act="gal">Escolher da galeria</button><button class="lnk" data-act="manual">Digitar itens</button></div></section>`:`  <div class="scan"><button class="btn go" data-act="cam"><svg class="i" viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/></svg>Escanear nota</button><button class="btn alt" data-act="gal"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>Galeria</button></div>
-  <button class="lnk" data-act="manual">ou digite os itens manualmente</button></section>`}
+  <button class="btn go qrb" data-act="qr"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h3v-3"/></svg><span>Ler QR Code da nota<small>Mais rápido e sem erros</small></span></button>
+  <button class="btn alt wide mb" data-act="manual" style="margin-top:10px"><svg class="i" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg><span>Digitar itens<small>Ideal para compras pequenas</small></span></button>
+  <p class="alt-src">Nota sem QR Code? <button class="lnk" data-act="cam">Tirar foto</button> ou <button class="lnk" data-act="gal">escolher da galeria</button></p></section>
   <div class="qa">
   ${tile('tab','mercado',I.cart,'q1','Mercado')}
   ${tile('tab','lista',I.list,'q2','Lista',due)}
@@ -744,7 +751,7 @@ V.mercado=()=>{
   return `<button class="ghost sm" data-act="munsel">← Trocar item</button>
   <div class="card" style="margin-top:12px"><h2>${esc(p.name)}</h2><p class="mut" style="margin:6px 0 0">Você costuma pagar <b style="color:var(--ink)">${priceLabel(st)}</b> · mínimo ${money(pkg?st.min*st.size.v:st.min)}</p>
   ${pkg?`<label class="f">Como está o preço na etiqueta?<select id="mm" data-in="mcalc"><option value="pkg">Preço da embalagem (${esc(st.size.label)})</option><option value="base">Preço por ${st.base}</option></select></label>`:''}
-  <label class="f">Preço ${pkg?'':st.base==='un'?'da unidade':'por '+st.base} agora (R$)<input id="mp" inputmode="decimal" placeholder="0,00" data-in="mcalc" style="font-size:24px;font-weight:800;min-height:60px" autocomplete="off"></label>
+  <label class="f">Preço ${pkg?'':st.base==='un'?'da unidade':'por '+st.base} agora (R$)<input id="mp" class="money" inputmode="numeric" placeholder="0,00" data-in="mcalc" style="font-size:24px;font-weight:800;min-height:60px" autocomplete="off"></label>
   <div id="mres"></div></div>`;
 };
 function mcalc(){
@@ -793,7 +800,7 @@ V.gastos=()=>{
   <div class="tabs">${ks.slice().reverse().map(m=>`<button data-act="gm" data-k="${m}" aria-pressed="${m===k}">${fmonth(m)}</button>`).join('')}</div>
   <div class="card"><span class="mut">Total em ${MFULL[+k.slice(5)-1]}</span><div class="big">${money(sp)}</div>
   ${bud?`<div class="bar" style="margin:12px 0 6px"><i style="width:${Math.min(100,r*100)}%;background:${r>=1?'var(--up)':r>=.8?'var(--warn)':'var(--g)'}"></i></div><p style="margin:0;font-weight:600;color:${r>=1?'var(--up)':r>=.8?'var(--warn)':'var(--mut)'}">${r>=1?`Orçamento estourado em ${money(sp-bud)}`:r>=.8?`Atenção: ${Math.round(r*100)}% do orçamento usado`:`${money(bud-sp)} livres de ${money(bud)}`}</p>`:''}
-  <label class="f">Orçamento mensal (R$)<input id="bud" inputmode="decimal" value="${bud?fN(bud):''}" placeholder="Ex.: 1.200,00" data-in="bud"></label></div>
+  <label class="f">Orçamento mensal (R$)<input id="bud" class="money" inputmode="numeric" value="${bud?moneyTxt(bud):''}" placeholder="0,00" data-in="bud"></label></div>
   <div class="card"><h3>Por categoria</h3>${ce.length?ce.map(([c,v])=>`<div class="hb"><span><i style="display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;background:${CATCOL[c]||'#868e96'}"></i>${esc(c)}</span><div class="bar"><i style="width:${v/cmax*100}%;background:${CATCOL[c]||'var(--g)'}"></i></div><b>${money(v)}</b></div>`).join(''):'<p class="mut">Sem compras neste mês.</p>'}</div>
   ${last6.length>1?`<div class="card"><h3>Últimos meses</h3>${last6.map((m,i)=>`<div class="hb"><span>${fmonth(m)}</span><div class="bar"><i style="width:${m6[i]/mmax*100}%;background:${bud&&m6[i]>bud?'var(--up)':'var(--g)'}"></i></div><b>${money(m6[i])}</b></div>`).join('')}</div>`:''}
   ${top.length?`<div class="card"><h3>Onde mais gastou</h3><div class="list">${top.map(x=>`<div><button class="it" data-act="prod" data-id="${x.pid}"><span class="grow">${esc((prodById(x.pid)||{}).name)}</span><b>${money(x.t)}</b></button></div>`).join('')}</div></div>`:''}`;
@@ -802,12 +809,12 @@ V.ajustes=()=>{
   const groups=db.products.filter(p=>(p.pending||[]).length);
   return `<div class="ttl"><div><h2>Configurações</h2><p>Aparência, agrupamentos e seus dados</p></div></div>
   <div class="card"><div class="sw"><span><b>Modo escuro</b><br><small class="mut">Tema claro é o padrão</small></span><button class="tg" role="switch" aria-checked="${db.settings.theme==='dark'}" data-act="theme" aria-label="Modo escuro"></button></div></div>
+  <div class="card"><label class="f" style="margin:0">Seu nome<input id="cfg-name" value="${esc(db.settings.name||'')}" maxlength="30" data-in="cfgname" placeholder="Como podemos te chamar?"></label></div>
   <div class="card"><h3>Agrupamentos para confirmar</h3><p class="mut" style="font-size:14px;margin:6px 0">Juntei itens com nomes parecidos. Confirme se são o mesmo produto: depois disso, as próximas notas entram direto no grupo.</p>
   ${groups.length?groups.map(p=>p.pending.map(x=>{const c=db.purchases.filter(y=>y.pid===p.id&&y.key===x.key).length;return `<div class="grp"><small class="mut">Grupo</small><br><b>${esc(p.name)}</b><br><small class="mut">Item da nota: ${esc(x.name)} · ${c} ${c===1?'compra':'compras'}</small><div class="btns2"><button class="ghost danger" data-act="gsplit" data-id="${p.id}" data-k="${esc(x.key)}">São diferentes</button><button class="btn pri sm" data-act="gok" data-id="${p.id}" data-k="${esc(x.key)}">É o mesmo item</button></div></div>`}).join('')).join(''):'<p class="mut">Nenhum agrupamento pendente.</p>'}</div>
-  <div class="card"><h3>Backup</h3><p class="mut" style="font-size:14px;margin:6px 0">Seus dados ficam só neste aparelho. Guarde uma cópia de vez em quando.</p>
-  <div class="btns2"><button class="ghost" data-act="cpjson">Copiar backup</button><button class="ghost" data-act="dljson">Baixar backup</button><button class="ghost" data-act="cpcsv">Copiar planilha CSV</button><button class="ghost" data-act="dlcsv">Baixar CSV</button></div>
-  <p class="mut" style="font-size:13px">${NAT?'Baixar abre o menu para salvar no Drive, enviar por WhatsApp ou e-mail.':'Se o download não funcionar aqui, use Copiar e guarde o texto. No app instalado o arquivo é salvo normalmente.'}</p>
-  <h3 style="margin-top:16px">Restaurar</h3><div class="btns2"><button class="ghost" data-act="impf">Escolher arquivo</button><button class="ghost" data-act="imppaste">Colar backup</button></div></div>
+  <div class="card"><h3>Backup e migração</h3><p class="mut" style="font-size:14px;margin:6px 0">Seus dados ficam só neste aparelho. Guarde uma cópia de vez em quando.</p>
+  <div class="btns2"><button class="btn sec" data-act="dljson">Baixar backup</button><button class="btn sec" data-act="impf">Importar backup</button></div>
+  <p class="mut" style="font-size:13px;margin-bottom:0">${NAT?'Baixar abre o menu para salvar no Drive, enviar por WhatsApp ou e-mail. Para migrar, importe esse arquivo no outro aparelho.':'Baixar salva um arquivo .json com todas as suas notas. Para migrar, importe esse arquivo no app.'}</p></div>
   <div class="card"><h3>Zona de perigo</h3><button class="ghost danger wide" style="margin-top:10px" data-act="wipe">Apagar todos os dados</button></div>
   <div class="card about"><svg><use href="#logo"/></svg><div class="grow"><svg class="wm-a" viewBox="-1 0 312 66" role="img" aria-label="Econota"><use href="#wordmark"/></svg><small class="mut">Seu assistente de compras · versão 0.9 de teste<br>${db.receipts.length} notas · ${db.purchases.length} compras registradas</small></div></div>
   <button class="ghost wide" data-act="obshow">Ver apresentação do app</button>`;
@@ -819,8 +826,8 @@ function rowHtml(it,i){return `<div class="rv${it.check?' ck':''}" data-i="${i}"
  ${it.raw&&it.raw!==it.name?`<small class="mut">Na nota: ${esc(it.raw)}</small>`:''}${it.disc?`<small style="color:var(--g);font-weight:700">Desconto de ${money(it.disc)} já aplicado · preço cheio ${money(it.full)}</small>`:''}
  <div class="rv2"><label>Qtd<input inputmode="decimal" value="${fN(it.qty,3)}" data-in="rv" data-f="qty"></label>
  <label>Unidade<select data-in="rv" data-f="unit">${['un','kg','L'].map(u=>`<option ${u===it.unit?'selected':''}>${u}</option>`).join('')}</select></label>
- <label>Preço un.<input inputmode="decimal" value="${fN(it.price)}" data-in="rv" data-f="price" placeholder="0,00"></label>
- <label>Total<input inputmode="decimal" value="${fN(it.total)}" data-in="rv" data-f="total" placeholder="0,00"></label></div>
+ <label>Preço un.<input class="money" inputmode="numeric" value="${fN(it.price)}" data-in="rv" data-f="price" placeholder="0,00"></label>
+ <label>Total<input class="money" inputmode="numeric" value="${fN(it.total)}" data-in="rv" data-f="total" placeholder="0,00"></label></div>
  <select class="cat" data-in="rv" data-f="cat" aria-label="Categoria">${CATS.map(c=>`<option ${c===it.cat?'selected':''}>${c}</option>`).join('')}</select></div>`}
 function openReview(){
   const d=state.draft;if(!d)return;
@@ -865,7 +872,17 @@ function showOnboarding(){
   <div class="obf"><div class="dots" id="obd">${OB.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div><button class="ghost" data-act="obskip">Pular</button><button class="btn pri" data-act="obnext" id="obn">Próximo</button></div></div>`,true);
   const ob=$('#ob');ob.addEventListener('scroll',()=>{const i=Math.round(ob.scrollLeft/ob.clientWidth);document.querySelectorAll('#obd i').forEach((d,j)=>d.classList.toggle('on',j===i));$('#obn').textContent=i===OB.length-1?'Começar':'Próximo'},{passive:true});
 }
-function endOnboarding(){db.settings.onboarded=true;save();closeModal()}
+function endOnboarding(){db.settings.onboarded=true;save();closeModal();if(!db.settings.name)askName()}
+function askName(){
+  openModal(`<div class="sheet" style="background:var(--card);justify-content:center"><div style="padding:24px 22px;max-width:460px;margin:0 auto;width:100%">
+  <svg viewBox="-1 0 312 66" style="height:40px;color:var(--ink);display:block;margin-bottom:26px" role="img" aria-label="Econota"><use href="#wordmark"/></svg>
+  <h2>Como podemos te chamar?</h2><p class="mut" style="font-size:17px;margin:8px 0 18px">Seu nome deixa o app com a sua cara.</p>
+  <form id="nmf"><input id="nm" class="in" maxlength="30" autocomplete="given-name" placeholder="Seu nome" style="font-size:20px;min-height:58px" aria-label="Seu nome">
+  <button class="btn pri wide" id="nmok" style="margin-top:14px;min-height:56px;font-size:17px" disabled>Continuar</button></form></div></div>`,true);
+  const i=$('#nm');setTimeout(()=>i.focus(),100);
+  i.addEventListener('input',()=>{$('#nmok').disabled=!i.value.trim()});
+  $('#nmf').addEventListener('submit',e=>{e.preventDefault();const n=i.value.trim().replace(/\s+/g,' ');if(!n)return;db.settings.name=n.split(' ')[0][0].toUpperCase()+n.split(' ')[0].slice(1);save();closeModal();render();toast('Prazer, '+db.settings.name+'!')});
+}
 /* ---------- eventos ---------- */
 const A={
   tab:b=>{closeModal();go(b.dataset.tab)},
@@ -879,6 +896,7 @@ const A={
     openModal(`<h3>Nota de ${fdate(r.date)}</h3><p class="mut" style="margin:4px 0 8px">${r.n} itens · ${money(r.total)}</p><div class="list">${ps.map(x=>`<div><span class="grow">${esc((prodById(x.pid)||{}).name||x.name)}<br><small class="mut">${fN(x.qty,3)} ${x.unit} × ${money(x.price)}</small></span><b>${money(x.total)}</b></div>`).join('')}</div><div class="btns2"><button class="ghost danger" data-act="recdel" data-id="${r.id}">Excluir nota</button><button class="btn pri" data-act="close">Fechar</button></div>`)},
   recdel:async b=>{const id=b.dataset.id;if(await ask('Excluir esta nota e os preços dela?','Excluir',true)){deleteReceipt(id);closeModal();render();toast('Nota excluída')}},
   close:()=>closeModal(),
+  home:()=>{closeModal();state.sel=state.msel=null;go('notas')},
   obskip:()=>endOnboarding(),
   obshow:()=>showOnboarding(),
   obnext:()=>{const ob=$('#ob');const i=Math.round(ob.scrollLeft/ob.clientWidth);if(i>=OB.length-1)endOnboarding();else ob.scrollTo({left:(i+1)*ob.clientWidth,behavior:'smooth'})},
@@ -909,32 +927,36 @@ const A={
     if(rec.alerts){go('alertas');toast(`Nota salva · ${rec.alerts} ${rec.alerts>1?'preços mudaram':'preço mudou'}`)}else{go('notas');toast('Nota salva')}},
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const f=A[b.dataset.act];if(f){e.preventDefault();f(b,e)}});
-$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'&&!state.draft){if(dlgRes){A.dlgNo()}else closeModal()}});
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'&&!state.draft&&!$('#nmf')){if(dlgRes){A.dlgNo()}else closeModal()}});
+/* campos de valor: o usuário digita só números e a vírgula entra sozinha (1 → 0,01; 1299 → 12,99) */
+const moneyTxt=n=>n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+function moneyMask(el){const d=el.value.replace(/\D/g,'').replace(/^0+/,'').slice(0,9);el.value=d?moneyTxt(+d/100):'';try{el.setSelectionRange(el.value.length,el.value.length)}catch(e){}}
 const IN={
   q:t=>{state.q=t.value;$('#q-res').innerHTML=prodRows(state.q,'prod')},
   mq:t=>{state.mq=t.value;$('#mq-res').innerHTML=prodRows(state.mq,'msel')},
   mcalc:()=>mcalc(),
   ar:t=>{state.ar=t.value;render()},
+  cfgname:t=>{const n=t.value.trim();db.settings.name=n?n[0].toUpperCase()+n.slice(1):'';save()},
   bud:t=>{const v=num(t.value);db.settings.budget=v>0?v:0;save()},
   chk:t=>{if(t.checked)db.checks[t.dataset.id]=1;else delete db.checks[t.dataset.id];save();t.parentElement.classList.toggle('done',t.checked)},
   rvDate:t=>{state.draft.date=t.value},
   rv:t=>{const row=t.closest('.rv'),it=state.draft.items[+row.dataset.i],f=t.dataset.f;
     if(f==='name'||f==='unit')it[f]=t.value;else if(f==='cat'){it.cat=t.value;it.catTouched=true}
     else{it[f]=num(t.value);const q=num(it.qty)>0?num(it.qty):1;
-      if(f==='qty'||f==='price'){if(num(it.price)>0){it.total=Math.round(q*num(it.price)*100)/100;row.querySelector('[data-f=total]').value=fN(it.total)}}
-      else if(f==='total'&&num(it.total)>0){it.price=Math.round(num(it.total)/q*100)/100;row.querySelector('[data-f=price]').value=fN(it.price)}}
+      if(f==='qty'||f==='price'){if(num(it.price)>0){it.total=Math.round(q*num(it.price)*100)/100;row.querySelector('[data-f=total]').value=moneyTxt(it.total)}}
+      else if(f==='total'&&num(it.total)>0){it.price=Math.round(num(it.total)/q*100)/100;row.querySelector('[data-f=price]').value=moneyTxt(it.price)}}
     updSum()},
 };
-document.addEventListener('input',e=>{const t=e.target.closest('[data-in]');if(t&&IN[t.dataset.in]&&t.type!=='checkbox'&&t.tagName!=='SELECT')IN[t.dataset.in](t)});
+document.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('money'))moneyMask(e.target);const t=e.target.closest('[data-in]');if(t&&IN[t.dataset.in]&&t.type!=='checkbox'&&t.tagName!=='SELECT')IN[t.dataset.in](t)});
 document.addEventListener('change',e=>{const t=e.target.closest('[data-in]');if(t&&IN[t.dataset.in]&&(t.type==='checkbox'||t.tagName==='SELECT'||t.dataset.in==='bud'))IN[t.dataset.in](t);if(t&&t.dataset.in==='bud')render()});
 for(const id of ['f-cam','f-gal'])$('#'+id).addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';readImage(f)});
 $('#f-imp').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(f)importText(await f.text())});
-document.addEventListener('keydown',e=>{if($('#ob')&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){const ob=$('#ob'),i=Math.round(ob.scrollLeft/ob.clientWidth)+(e.key==='ArrowRight'?1:-1);ob.scrollTo({left:Math.max(0,Math.min(OB.length-1,i))*ob.clientWidth,behavior:'smooth'});return}if(e.key==='Escape'&&$('#modal').classList.contains('on')&&!state.draft){dlgRes?A.dlgNo():closeModal()}});
+document.addEventListener('keydown',e=>{if($('#ob')&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){const ob=$('#ob'),i=Math.round(ob.scrollLeft/ob.clientWidth)+(e.key==='ArrowRight'?1:-1);ob.scrollTo({left:Math.max(0,Math.min(OB.length-1,i))*ob.clientWidth,behavior:'smooth'});return}if(e.key==='Escape'&&$('#modal').classList.contains('on')&&!state.draft&&!$('#nmf')){dlgRes?A.dlgNo():closeModal()}});
 
 /* ---------- início ---------- */
 applyTheme();
 {const h=new Date().getHours();state.greet=(h<12?'Bom dia':h<18?'Boa tarde':'Boa noite');$('#hgreet').textContent='Assistente de compras';render()}
-{const sp=$('#splash'),fast=matchMedia('(prefers-reduced-motion: reduce)').matches;setTimeout(()=>{sp.classList.add('off');if(!db.settings.onboarded&&!db.receipts.length&&!state.draft)showOnboarding()},fast?50:1100);setTimeout(()=>sp.remove(),fast?100:1700)}
+{const sp=$('#splash'),fast=matchMedia('(prefers-reduced-motion: reduce)').matches;setTimeout(()=>{sp.classList.add('off');if(!state.draft){if(!db.settings.onboarded&&!db.receipts.length)showOnboarding();else if(!db.settings.name)askName()}},fast?50:1100);setTimeout(()=>sp.remove(),fast?100:1700)}
 const hot=window.claude&&window.claude.hot;
 hot&&hot.snapshot&&hot.snapshot(()=>({tab:state.tab,sel:state.sel,msel:state.msel,draft:state.draft?{...state.draft,img:''}:null}));
 function start(d){d=d||{};if(d.sel)state.sel=d.sel;if(d.msel)state.msel=d.msel;go(d.tab&&V[d.tab]?d.tab:'notas');if(d.draft){state.draft=d.draft;openReview()}}
@@ -943,7 +965,7 @@ if(NAT){
   Native.ready(db.settings.theme==='dark');
   Native.onBack(()=>{
     if($('#prog').classList.contains('on'))return;
-    if($('#modal').classList.contains('on')){if($('#ob'))endOnboarding();else if(dlgRes)A.dlgNo();else if(state.draft)A.revCancel();else closeModal();return}
+    if($('#modal').classList.contains('on')){if($('#nmf'))return;if($('#ob'))endOnboarding();else if(dlgRes)A.dlgNo();else if(state.draft)A.revCancel();else closeModal();return}
     if(state.tab==='precos'&&state.sel){state.sel=null;render();return}
     if(state.tab==='mercado'&&state.msel){state.msel=null;render();return}
     if(state.tab!=='notas'){go('notas');return}
