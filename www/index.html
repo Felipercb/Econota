@@ -53,6 +53,7 @@ nav .bd[hidden]{display:none}nav .bd{position:absolute;top:3px;right:calc(50% - 
 .empty{text-align:center;padding:30px 12px;color:var(--mut)}
 .empty svg{width:52px;height:52px;stroke:var(--g);padding:12px;background:var(--gs);border-radius:18px;box-sizing:content-box}
 .pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:800}
+.p-eq{background:color-mix(in srgb,var(--mut) 15%,transparent);color:var(--mut)}
 .p-up{background:var(--ups);color:var(--up)}.p-dn{background:var(--gs);color:var(--gd)}
 .f{display:block;font-size:14px;font-weight:700;color:var(--mut);margin:12px 0}
 .f input,.f select,.f textarea,input.in,select.in,textarea.in{display:block;width:100%;margin-top:6px;min-height:50px;border:1px solid var(--line);border-radius:14px;background:var(--bg);padding:10px 14px;color:var(--ink)}
@@ -126,6 +127,7 @@ details.img img{width:100%;border-radius:12px;margin-top:8px}
 .v-good{background:var(--gs);color:var(--gd)}.v-bad{background:var(--ups);color:var(--up)}.v-eq{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
 .chk{width:26px;height:26px;accent-color:var(--g);flex:none}
 .shopadd{display:flex;gap:8px;margin-bottom:10px}.shopadd .in{margin:0;background:var(--card);box-shadow:var(--sh)}.shopadd .btn{min-width:54px;font-size:24px;padding:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:-4px 0 8px}.chips:empty{display:none}.chips button{border:1px solid var(--line);background:var(--card);border-radius:99px;min-height:40px;padding:6px 14px;font-weight:700;font-size:14px;color:var(--ink)}
 #shopsug{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}#shopsug:empty{display:none}
 #shopsug button{border:1px solid var(--line);background:var(--card);border-radius:99px;min-height:40px;padding:6px 14px;font-weight:700;font-size:14px}
 .sl .it{flex:1}.ib2{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;flex:none;color:var(--g);font-size:22px;padding:0}
@@ -264,11 +266,11 @@ body.dark .q1{background:#12301f;color:#5fd897}body.dark .q2{background:#26300f;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='notaesperta.v1';
-const blank=()=>({v:1,learn:{},shop:[],products:[],purchases:[],receipts:[],alerts:[],rejected:{},checks:{},settings:{theme:'light',budget:0}});
+const blank=()=>({v:1,learn:{},shop:[],quotes:[],products:[],purchases:[],receipts:[],alerts:[],rejected:{},checks:{},settings:{theme:'light',budget:0}});
 let db=null;
 try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!db||!Array.isArray(db.products))db=blank();
-db.settings={theme:'light',budget:0,...(db.settings||{})};db.rejected=db.rejected||{};db.shop=Array.isArray(db.shop)?db.shop:[];db.learn=db.learn||{};
+db.settings={theme:'light',budget:0,...(db.settings||{})};db.rejected=db.rejected||{};db.shop=Array.isArray(db.shop)?db.shop:[];db.quotes=Array.isArray(db.quotes)?db.quotes:[];db.learn=db.learn||{};
 let storageOk=true;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));storageOk=true}catch(e){storageOk=false}}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -355,6 +357,8 @@ function storeName(s){s=String(s||'').replace(/CNPJ.*$/i,'').replace(/(^|\s)(S\.
 function storeFromLines(L,limit){const top=L.slice(0,Math.min(limit,10));const ci=top.findIndex(l=>/CNPJ/i.test(l));
   const cand=(ci>0?top.slice(0,ci):top.slice(0,3)).filter(l=>letters(l)>=5&&!/DOCUMENTO|AUXILIAR|NOTA FISCAL|CONSUMIDOR|ELETR/i.test(l));return cand.length?storeName(cand[0]):''}
 const recTitle=r=>r.store||'Compra';
+const storeOf=x=>x.seen?(x.store||''):((db.receipts.find(r=>r.id===x.rid)||{}).store||'');
+const knownStores=()=>[...new Set(db.receipts.map(r=>r.store).concat(db.quotes.map(q=>q.store)).filter(Boolean))].sort();
 function lookup(name){const key=norm(name);for(const p of db.products){if(p.aliases.includes(key))return {p,how:'ok'};if((p.pending||[]).some(x=>x.key===key))return {p,how:'auto'}}return null}
 function findProduct(name,cat,ean){
   const key=norm(name);
@@ -372,7 +376,7 @@ const prodById=id=>db.products.find(p=>p.id===id);
 /* ---------- estatísticas ---------- */
 const byDate=(a,b)=>a.date.localeCompare(b.date)||(a.t||0)-(b.t||0);
 function stats(pid){
-  const ps=db.purchases.filter(x=>x.pid===pid).sort(byDate);if(!ps.length)return null;
+  const ps=db.purchases.filter(x=>x.pid===pid).concat(db.quotes.filter(x=>x.pid===pid)).sort(byDate);if(!ps.length)return null;
   const cnt={};ps.forEach(x=>cnt[x.base]=(cnt[x.base]||0)+1);
   const base=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
   const s=ps.filter(x=>x.base===base),v=s.map(x=>x.np);
@@ -409,12 +413,12 @@ function saveReceipt(d){
   });
   rec.total=Math.round(rec.total*100)/100;
   db.receipts.push(rec);db.alerts.push(...alerts);rec.alerts=alerts.length;
-  if(ed){const live=new Set(db.purchases.map(x=>x.pid));db.products=db.products.filter(x=>live.has(x.id));rec.edited=true}
+  if(ed){const live=new Set(db.purchases.concat(db.quotes).map(x=>x.pid));db.products=db.products.filter(x=>live.has(x.id));rec.edited=true}
   save();return rec;
 }
 function deleteReceipt(rid){
   db.receipts=db.receipts.filter(r=>r.id!==rid);db.purchases=db.purchases.filter(p=>p.rid!==rid);db.alerts=db.alerts.filter(a=>a.rid!==rid);
-  const live=new Set(db.purchases.map(p=>p.pid));db.products=db.products.filter(p=>live.has(p.id));
+  const live=new Set(db.purchases.concat(db.quotes).map(p=>p.pid));db.products=db.products.filter(p=>live.has(p.id));
   db.products.forEach(p=>{const keys=new Set(db.purchases.filter(x=>x.pid===p.id).map(x=>x.key));p.pending=(p.pending||[]).filter(x=>keys.has(x.key))});
   save();
 }
@@ -747,11 +751,11 @@ V.alertas=()=>{
 };
 function prodRows(q,act){
   const n=norm(q);let ps=db.products.filter(p=>!n||norm(p.name).includes(n)||p.aliases.some(a=>a.includes(n)));
-  const cnt={};db.purchases.forEach(x=>cnt[x.pid]=(cnt[x.pid]||0)+1);
+  const cnt={},seen={};db.purchases.forEach(x=>cnt[x.pid]=(cnt[x.pid]||0)+1);db.quotes.forEach(x=>seen[x.pid]=(seen[x.pid]||0)+1);
   ps.sort((a,b)=>n?a.name.localeCompare(b.name):(cnt[b.id]||0)-(cnt[a.id]||0));
   if(!db.products.length)return empty(ILL.srch,'Nenhum produto ainda','Os produtos aparecem aqui depois que você salvar uma nota.');
   if(!ps.length)return `<p class="mut">Nenhum produto encontrado para "${esc(q)}".</p>`;
-  return `<div class="list">${ps.slice(0,60).map(p=>{const st=stats(p.id);return `<div><button class="it" data-act="${act}" data-id="${p.id}"><span class="grow"><b>${esc(p.name)}</b><br><small class="mut">${esc(p.category)} · ${cnt[p.id]||0} ${cnt[p.id]>1?'compras':'compra'}</small></span>${st.unit==='un'&&st.size&&st.base!=='un'?`<span style="text-align:right"><b>${money(st.last.price)}</b><br><small class="mut">${money(st.last.np)}${BASEL[st.base]}</small></span>`:`<span style="text-align:right"><b>${money(st.last.np)}</b><br><small class="mut">${BASEL[st.base]}</small></span>`}</button></div>`}).join('')}</div>`;
+  return `<div class="list">${ps.slice(0,60).map(p=>{const st=stats(p.id);return `<div><button class="it" data-act="${act}" data-id="${p.id}"><span class="grow"><b>${esc(p.name)}</b><br><small class="mut">${esc(p.category)}${cnt[p.id]?` · ${cnt[p.id]} ${cnt[p.id]>1?'compras':'compra'}`:''}${seen[p.id]?` · ${seen[p.id]} ${seen[p.id]>1?'preços vistos':'preço visto'}`:''}</small></span>${st.unit==='un'&&st.size&&st.base!=='un'?`<span style="text-align:right"><b>${money(st.last.price)}</b><br><small class="mut">${money(st.last.np)}${BASEL[st.base]}</small></span>`:`<span style="text-align:right"><b>${money(st.last.np)}</b><br><small class="mut">${BASEL[st.base]}</small></span>`}</button></div>`}).join('')}</div>`;
 }
 V.precos=()=>{
   const p=state.sel&&prodById(state.sel);
@@ -760,11 +764,12 @@ V.precos=()=>{
     <div class="card" style="margin-top:12px"><h2>${esc(p.name)}</h2><p class="mut" style="margin:4px 0 0">${esc(p.category)} · preço ${BASEL[st.base]==='/un'?'por unidade':'por '+st.base}</p>
     <div class="stats"><div><span>Último</span><b>${money(st.last.np)}</b></div><div><span>Média</span><b>${money(st.avg)}</b></div><div><span>Mínimo</span><b style="color:var(--g)">${money(st.min)}</b></div><div><span>Máximo</span><b style="color:var(--up)">${money(st.max)}</b></div></div>
     <svg class="chart" id="chart" data-id="${p.id}" role="img" aria-label="Histórico de preços de ${esc(p.name)}"></svg></div>
-    <div class="card"><h3>Compras</h3><div class="list">${st.ps.slice().reverse().map(x=>`<div><span class="grow">${fdate(x.date)}<br><small class="mut">${esc(x.name)} · ${fN(x.qty,3)} ${x.unit}</small></span><span style="text-align:right"><b>${money(x.np)}</b> <small class="mut">${BASEL[x.base]}</small><br><small class="mut">total ${money(x.total)}</small></span></div>`).join('')}</div></div>
+    <div class="card"><div class="sec-h"><h3>Histórico</h3><button data-act="qopen" data-id="${p.id}">+ Preço visto</button></div><div class="list">${st.ps.slice().reverse().map(x=>{const sto=storeOf(x);return `<div><span class="grow"><b style="font-weight:700">${esc(sto||'Mercado não informado')}</b>${x.seen?' <span class="pill p-eq">visto</span>':''}<br><small class="mut">${fdate(x.date)} · ${x.seen?'sem compra':fN(x.qty,3)+' '+x.unit}${x.name!==p.name?' · '+esc(x.name):''}</small></span><span style="text-align:right"><b>${money(x.np)}</b> <small class="mut">${BASEL[x.base]}</small>${x.seen?'':`<br><small class="mut">total ${money(x.total)}</small>`}</span>${x.seen?`<button class="ib2 del" data-act="qdel" data-id="${x.id}" aria-label="Apagar preço visto">×</button>`:''}</div>`}).join('')}</div></div>
     <div class="card"><h3>Editar produto</h3><label class="f">Nome simplificado<input id="pe-name" value="${esc(p.name)}"></label><label class="f">Categoria<select id="pe-cat">${CATS.map(c=>`<option ${c===p.category?'selected':''}>${c}</option>`).join('')}</select></label><button class="btn pri wide" data-act="pesave">Salvar alterações</button>
     ${p.aliases.length+(p.pending||[]).length>1?`<p class="mut" style="font-size:14px;margin-bottom:0">Também reconhecido como: ${[...p.aliases,...(p.pending||[]).map(x=>x.key)].map(esc).join(', ')}</p>`:''}</div>`;
   }
   return `<div class="ttl"><div><h2>Preços</h2><p>Histórico de cada produto que você compra</p></div></div>
+  <button class="btn sec wide" data-act="qopen" style="margin-bottom:12px"><svg class="i" viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Registrar preço visto</button>
   <div class="search"><span>${I.srch}</span><input class="in" id="q" placeholder="Buscar produto (ex.: arroz)" value="${esc(state.q)}" data-in="q" autocomplete="off"></div>
   <div class="card" style="margin-top:12px" id="q-res">${prodRows(state.q,'prod')}</div>`;
 };
@@ -809,10 +814,10 @@ function mcalc(){
   out.innerHTML=`<div class="verdict ${cls}"><div class="big">${pct(d)}</div><b>${t}</b><p style="margin:6px 0 0">Média ${money(st.avg*k)} · ${d<0?'você economiza '+money((st.avg-np)*k):money((np-st.avg)*k)+' acima da média'}${np<st.min-1e-9?' · menor preço que você já viu!':''}</p></div>`;
 }
 /* lista de compras manual: o usuário monta a lista, risca no mercado e limpa ao terminar */
-function shopMatch(name){const hit=lookup(name);if(hit)return hit.p;const t=toks(name);if(!t.length)return null;
-  const cnt={};db.purchases.forEach(x=>cnt[x.pid]=(cnt[x.pid]||0)+1);
-  const c=db.products.filter(p=>{const pt=toks(p.name);return t.every(w=>pt.some(v=>v.startsWith(w)||w.startsWith(v)&&v.length>=4))}).sort((a,b)=>(cnt[b.id]||0)-(cnt[a.id]||0));return c[0]||null}
-function shopRef(it){const p=it.pid&&prodById(it.pid)||shopMatch(it.name);if(!p)return null;const st=stats(p.id);if(!st)return null;
+/* Lista: só mostra preço quando o item é COM CERTEZA um produto conhecido:
+   escolhido nas sugestões, ou com nome idêntico. "Batata" nunca vira "Batata Palha Yoki". */
+function shopMatch(name){const n=norm(name);if(!n)return null;return db.products.find(p=>norm(p.name)===n||p.aliases.includes(n))||null}
+function shopRef(it){const p=it.pid&&prodById(it.pid);if(!p)return null;const st=stats(p.id);if(!st)return null;
   const kg=st.unit==='kg'||st.unit==='L';return {p,st,txt:kg?money(st.avg)+BASEL[st.base]:money(st.avgPkg),val:kg?st.avg:st.avgPkg}}
 function shopEstimate(){return db.shop.filter(x=>!x.done).reduce((a,x)=>{const r=shopRef(x);return a+(r?r.val*(x.qty||1):0)},0)}
 function shopSuggest(q){const n=norm(q);if(n.length<2)return [];const have=new Set(db.shop.map(x=>norm(x.name)));
@@ -826,6 +831,7 @@ V.lista=()=>{
   return `<div class="ttl"><div><h2>Lista de compras</h2><p>Monte sua lista e vá riscando no mercado</p></div></div>
   <form class="shopadd" id="shopf" autocomplete="off"><input class="in" id="shopin" placeholder="Adicionar item (ex.: arroz)" maxlength="60" data-in="shopq" aria-label="Novo item"><button class="btn pri" aria-label="Adicionar">+</button></form>
   <div id="shopsug"></div>
+  ${L.length?'':`<p class="mut" style="font-size:14px;margin:-4px 0 12px">Dica: escolha uma sugestão para ver o preço que você costuma pagar.</p>`}
   ${L.length?`<div class="kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div><span>Faltam pegar</span><b>${pend.length} de ${L.length}</b></div><div><span>Estimativa</span><b>${money(shopEstimate())}</b></div></div>
   <div class="card">${pend.length?`<div class="list">${pend.map(row).join('')}</div>`:'<p class="mut" style="margin:0">Tudo pego! Quando terminar, limpe a lista.</p>'}
   ${done.length?`<h3 style="margin:14px 0 2px;font-size:15px;color:var(--mut)">No carrinho (${done.length})</h3><div class="list">${done.map(row).join('')}</div>`:''}</div>
@@ -834,7 +840,7 @@ V.lista=()=>{
 };
 function shopAdd(name,pid){name=String(name||'').trim().replace(/\s+/g,' ');if(!name)return;
   const ex=db.shop.find(x=>norm(x.name)===norm(name));if(ex){ex.qty=(ex.qty||1)+1;ex.done=false}
-  else db.shop.push({id:uid(),name:name[0].toUpperCase()+name.slice(1),pid:pid||null,qty:1,done:false});
+  else{const m=pid?prodById(pid):shopMatch(name);db.shop.push({id:uid(),name:m?m.name:name[0].toUpperCase()+name.slice(1),pid:m?m.id:null,qty:1,done:false})}
   save();render();setTimeout(()=>{const i=$('#shopin');i&&i.focus()},30)}
 V.gastos=()=>{
   const ks=[...new Set(db.purchases.map(p=>monthKey(p.date)))].sort();const cur=monthKey(today());if(!ks.includes(cur))ks.push(cur);
@@ -931,6 +937,28 @@ function askName(){
   i.addEventListener('input',()=>{$('#nmok').disabled=!i.value.trim()});
   $('#nmf').addEventListener('submit',e=>{e.preventDefault();const n=i.value.trim().replace(/\s+/g,' ');if(!n)return;db.settings.name=n.split(' ')[0][0].toUpperCase()+n.split(' ')[0].slice(1);save();closeModal();render();toast('Prazer, '+db.settings.name+'!')});
 }
+/* preço visto na prateleira, sem compra: entra no histórico e nas médias, não nos gastos */
+function openQuote(pid){
+  const p=pid&&prodById(pid),st=p&&stats(p.id);state.qpid=p?p.id:null;
+  openModal(`<div class="sheet" id="qsheet"><div class="sh-head"><button class="ghost sm" data-act="close">Cancelar</button><b>Preço visto</b><button class="btn pri sm" data-act="qsave">Salvar</button></div><div class="sh-body">
+  <p class="mut" style="font-size:14px;margin-top:0">Anote um preço que você viu, mesmo sem comprar. Ele entra no histórico do produto, mas não nos seus gastos.</p>
+  <label class="f">Produto<input id="qn" value="${esc(p?p.name:'')}" maxlength="60" placeholder="Ex.: Café Pilão 500g" data-in="qn" autocomplete="off"></label><div id="qnsug" class="chips"></div>
+  <div class="rvh"><label class="f">Preço (R$)<input id="qp" class="money" inputmode="numeric" placeholder="0,00" style="font-size:22px;font-weight:800"></label>
+  <label class="f">Cobrado por<select id="qu"><option value="un">unidade</option><option value="kg" ${st&&st.unit==='kg'?'selected':''}>kg</option><option value="L" ${st&&st.unit==='L'?'selected':''}>litro</option></select></label></div>
+  <label class="f">Mercado<input id="qs" list="qstores" maxlength="40" placeholder="Ex.: Mateus" autocomplete="off"></label><datalist id="qstores">${knownStores().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+  ${knownStores().length?`<div class="chips">${knownStores().slice(0,6).map(x=>`<button type="button" data-act="qstore" data-name="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:''}
+  <label class="f">Data<input id="qd" type="date" value="${today()}"></label></div></div>`,true);
+  setTimeout(()=>{const i=p?$('#qp'):$('#qn');i&&i.focus()},80);
+}
+function saveQuote(){
+  const name=$('#qn').value.trim().replace(/\s+/g,' '),price=num($('#qp').value),unit=$('#qu').value,store=$('#qs').value.trim(),date=$('#qd').value||today();
+  if(!name){toast('Informe o produto');return}if(!(price>0)){toast('Informe o preço');return}
+  let p=state.qpid&&prodById(state.qpid);
+  if(!p||norm(p.name)!==norm(name)){const ex=db.products.find(x=>norm(x.name)===norm(name));p=ex||findProduct(name[0].toUpperCase()+name.slice(1)).p}
+  const u=normP(unit,price,p.name);
+  db.quotes.push({id:uid(),seen:true,pid:p.id,name:p.name,key:norm(name),qty:1,unit,price,total:price,np:u.np,base:u.base,date,store,t:Date.now()});
+  save();closeModal();state.sel=p.id;go('precos');toast('Preço registrado'+(store?' · '+store:''));
+}
 /* ---------- eventos ---------- */
 const A={
   tab:b=>{closeModal();go(b.dataset.tab)},
@@ -949,6 +977,11 @@ const A={
     openReview()},
   recdel:async b=>{const id=b.dataset.id;if(await ask('Excluir esta nota e os preços dela?','Excluir',true)){deleteReceipt(id);closeModal();render();toast('Nota excluída')}},
   close:()=>closeModal(),
+  qopen:b=>openQuote(b.dataset.id||null),
+  qsave:()=>saveQuote(),
+  qpick:b=>{state.qpid=b.dataset.id;$('#qn').value=b.dataset.name;$('#qnsug').innerHTML='';const p=prodById(b.dataset.id),st=p&&stats(p.id);if(st&&(st.unit==='kg'||st.unit==='L'))$('#qu').value=st.unit;$('#qp').focus()},
+  qstore:b=>{$('#qs').value=b.dataset.name},
+  qdel:async b=>{if(await ask('Apagar este preço visto?','Apagar',true)){db.quotes=db.quotes.filter(x=>x.id!==b.dataset.id);const live=new Set(db.purchases.concat(db.quotes).map(x=>x.pid));if(state.sel&&!live.has(state.sel)){db.products=db.products.filter(x=>x.id!==state.sel);state.sel=null}save();render()}},
   home:()=>{closeModal();state.sel=state.msel=null;go('notas')},
   obskip:()=>endOnboarding(),
   obshow:()=>showOnboarding(),
@@ -972,7 +1005,7 @@ const A={
   shopclear:async()=>{if(await ask('Limpar a lista de compras?','Limpar',true)){db.shop=[];save();render();toast('Lista limpa')}},
   gok:b=>{const p=prodById(b.dataset.id),k=b.dataset.k;if(!p)return;const pe=p.pending.find(x=>x.key===k);if(pe&&pe.ean&&!prodByEan(pe.ean))(p.eans=p.eans||[]).push(pe.ean);p.pending=p.pending.filter(x=>x.key!==k);if(!p.aliases.includes(k))p.aliases.push(k);db.purchases.forEach(x=>{if(x.pid===p.id&&x.key===k)x.how='ok'});save();render();toast('Agrupamento confirmado')},
   gsplit:b=>{const p=prodById(b.dataset.id),k=b.dataset.k;if(!p)return;const x=p.pending.find(y=>y.key===k);p.pending=p.pending.filter(y=>y.key!==k);
-    const np={id:uid(),name:x?x.name:k,category:p.category,aliases:[k],pending:[],eans:x&&x.ean?[x.ean]:[]};db.products.push(np);db.purchases.forEach(y=>{if(y.pid===p.id&&y.key===k){y.pid=np.id;y.how='ok'}});
+    const np={id:uid(),name:x?x.name:k,category:p.category,aliases:[k],pending:[],eans:x&&x.ean?[x.ean]:[]};db.products.push(np);db.purchases.concat(db.quotes).forEach(y=>{if(y.pid===p.id&&y.key===k){y.pid=np.id;y.how='ok'}});
     (db.rejected[k]=db.rejected[k]||[]).push(p.id);db.alerts=db.alerts.filter(a=>!(a.pid===p.id&&db.purchases.some(y=>y.rid===a.rid&&y.pid===np.id)));save();render();toast('Itens separados')},
   cpjson:()=>copy(JSON.stringify(db),'Backup'),dljson:()=>download('econota-backup-'+today()+'.json',JSON.stringify(db),'application/json'),
   cpcsv:()=>copy(csv(),'CSV'),dlcsv:()=>download('econota-compras-'+today()+'.csv','\ufeff'+csv(),'text/csv'),
@@ -1000,6 +1033,8 @@ const IN={
   mcalc:()=>mcalc(),
   ar:t=>{state.ar=t.value;render()},
   cfgname:t=>{const n=t.value.trim();db.settings.name=n?n[0].toUpperCase()+n.slice(1):'';save()},
+  qn:t=>{state.qpid=null;const n=norm(t.value);const g=n.length<2?[]:db.products.filter(p=>norm(p.name).includes(n)).slice(0,6);
+    $('#qnsug').innerHTML=g.map(p=>`<button type="button" data-act="qpick" data-id="${p.id}" data-name="${esc(p.name)}">${esc(p.name)}</button>`).join('')},
   bud:t=>{const v=num(t.value);db.settings.budget=v>0?v:0;save()},
   shopchk:t=>{const x=db.shop.find(y=>y.id===t.dataset.id);if(x){x.done=t.checked;save();render()}},
   shopq:t=>{const g=shopSuggest(t.value);$('#shopsug').innerHTML=g.map(p=>`<button type="button" data-act="shopsug" data-id="${p.id}" data-name="${esc(p.name)}">+ ${esc(p.name)}</button>`).join('')},
@@ -1031,7 +1066,7 @@ if(NAT){
   Native.ready(db.settings.theme==='dark');
   Native.onBack(()=>{
     if($('#prog').classList.contains('on'))return;
-    if($('#modal').classList.contains('on')){if($('#nmf'))return;if($('#cmp')){A.cmpback();return}if($('#ob'))endOnboarding();else if(dlgRes)A.dlgNo();else if(state.draft)A.revCancel();else closeModal();return}
+    if($('#modal').classList.contains('on')){if($('#nmf'))return;if($('#cmp')){A.cmpback();return}if($('#qsheet')){closeModal();return}if($('#ob'))endOnboarding();else if(dlgRes)A.dlgNo();else if(state.draft)A.revCancel();else closeModal();return}
     if(state.tab==='precos'&&state.sel){state.sel=null;render();return}
     if(state.tab==='mercado'&&state.msel){state.msel=null;render();return}
     if(state.tab!=='notas'){go('notas');return}
