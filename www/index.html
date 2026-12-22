@@ -892,7 +892,7 @@ function openReview(){
   ${d.source==='sefaz'?`<p class="mut" style="font-size:14px">Itens obtidos direto da SEFAZ pelo QR Code.</p>`:''}
   ${d.declared&&d.declared>d.items.length?`<p class="warn">A nota diz ${d.declared} itens e eu reconheci ${d.items.length}. Veja no fim da lista as linhas que não entendi e adicione as que faltam.</p>`:''}
   ${d.img?`<details class="img" ${d.items.length<2?'open':''}><summary>Ver imagem da nota</summary><img src="${d.img}" alt="Foto da nota"></details>`:''}
-  <div class="rvh"><label class="f">Mercado<input value="${esc(d.store||'')}" data-in="rvStore" placeholder="Ex.: Mateus" maxlength="40"></label><label class="f">Data da compra<input type="date" value="${esc(d.date)}" data-in="rvDate"></label></div>
+  <div class="rvh"><label class="f">Mercado<input value="${esc(d.store||'')}" data-in="rvStore" placeholder="Nome do Mercado" maxlength="40"></label><label class="f">Data da compra<input type="date" value="${esc(d.date)}" data-in="rvDate"></label></div>
   <p class="mut" style="font-size:14px">Confira nomes, quantidades e valores. Itens vendidos por peso usam “kg”.</p>
   <div id="rv-rows">${d.items.map(rowHtml).join('')}</div>
   <button class="ghost wide" data-act="revAdd">+ Adicionar item</button>
@@ -945,7 +945,7 @@ function openQuote(pid){
   <label class="f">Produto<input id="qn" value="${esc(p?p.name:'')}" maxlength="60" placeholder="Ex.: Café Pilão 500g" data-in="qn" autocomplete="off"></label><div id="qnsug" class="chips"></div>
   <div class="rvh"><label class="f">Preço (R$)<input id="qp" class="money" inputmode="numeric" placeholder="0,00" style="font-size:22px;font-weight:800"></label>
   <label class="f">Cobrado por<select id="qu"><option value="un">unidade</option><option value="kg" ${st&&st.unit==='kg'?'selected':''}>kg</option><option value="L" ${st&&st.unit==='L'?'selected':''}>litro</option></select></label></div>
-  <label class="f">Mercado<input id="qs" list="qstores" maxlength="40" placeholder="Ex.: Mateus" autocomplete="off"></label><datalist id="qstores">${knownStores().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
+  <label class="f">Mercado<input id="qs" list="qstores" maxlength="40" placeholder="Nome do Mercado" autocomplete="off"></label><datalist id="qstores">${knownStores().map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
   ${knownStores().length?`<div class="chips">${knownStores().slice(0,6).map(x=>`<button type="button" data-act="qstore" data-name="${esc(x)}">${esc(x)}</button>`).join('')}</div>`:''}
   <label class="f">Data<input id="qd" type="date" value="${today()}"></label></div></div>`,true);
   setTimeout(()=>{const i=p?$('#qp'):$('#qn');i&&i.focus()},80);
