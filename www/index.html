@@ -266,11 +266,11 @@ body.dark .q1{background:#12301f;color:#5fd897}body.dark .q2{background:#26300f;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='notaesperta.v1';
-const blank=()=>({v:1,learn:{},shop:[],quotes:[],products:[],purchases:[],receipts:[],alerts:[],rejected:{},checks:{},settings:{theme:'light',budget:0}});
+const blank=()=>({v:1,learn:{},shop:[],quotes:[],places:{},products:[],purchases:[],receipts:[],alerts:[],rejected:{},checks:{},settings:{theme:'light',budget:0}});
 let db=null;
 try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!db||!Array.isArray(db.products))db=blank();
-db.settings={theme:'light',budget:0,...(db.settings||{})};db.rejected=db.rejected||{};db.shop=Array.isArray(db.shop)?db.shop:[];db.quotes=Array.isArray(db.quotes)?db.quotes:[];db.learn=db.learn||{};
+db.settings={theme:'light',budget:0,...(db.settings||{})};db.rejected=db.rejected||{};db.shop=Array.isArray(db.shop)?db.shop:[];db.quotes=Array.isArray(db.quotes)?db.quotes:[];db.places=db.places&&typeof db.places==='object'?db.places:{};db.learn=db.learn||{};
 let storageOk=true;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));storageOk=true}catch(e){storageOk=false}}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -583,6 +583,20 @@ const W0=c=>c.width;
 const ST={'loading tesseract core':'Carregando o leitor','initializing tesseract':'Iniciando','loading language traineddata':'Carregando português','initializing api':'Preparando','recognizing text':'Lendo o texto'};
 const NAT=!!(window.Native&&window.Native.isNative);
 const blankItem=()=>mkItem({raw:'',qty:1,unit:'un',price:NaN,total:NaN});
+/* foco em mercado: lugar novo sem "mercado" explícito no nome pede confirmação, uma vez por lugar */
+const placeKey=n=>norm(n);
+const explicitMarket=n=>/(super ?mercad|hiper ?mercad|mini ?mercad|mercad|mercearia|atacad|atacarejo|hortifrut|sacolao|varejao|emporio|quitanda|supermarket|market)/.test(norm(n).replace(/\s/g,' '));
+function placeState(n){if(!n)return 'ok';const k=placeKey(n);if(db.places[k]==='other')return 'other';if(db.places[k]==='market'||explicitMarket(n))return 'ok';
+  if(db.receipts.some(r=>r.store&&placeKey(r.store)===k))return 'ok';return 'ask'}
+function notMarketMsg(n,first){openModal(`<h3>Nota não adicionada</h3><p class="mut">${first?'Combinado: ':''}<b style="color:var(--ink)">${esc(n)}</b> não é um mercado, então esta nota não entra no Econota. O app é focado em compras de mercado.</p><p class="mut" style="font-size:14px">Marcou errado? Desfaça em Configurações → Lugares que não são mercado.</p><button class="btn pri wide" data-act="close">Entendi</button>`)}
+/* chama next() se o lugar for mercado; senão pergunta ou recusa */
+function placeGate(next){const d=state.draft;if(!d||d.editId||d.placeOk)return next();const n=String(d.store||'').trim(),st=placeState(n);
+  if(st==='ok'){d.placeOk=true;return next()}
+  if(st==='other'){state.draft=null;$('#prog').classList.remove('on');notMarketMsg(n,false);return}
+  state.gateNext=next;$('#prog').classList.remove('on');
+  openModal(`<svg viewBox="0 0 24 24" class="i" style="width:40px;height:40px;color:var(--g)"><path d="M3 4h2l2.5 11h10L20 8H7"/><circle cx="10" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg>
+  <h3 style="margin-top:8px">${esc(n)} é um mercado?</h3><p class="mut">É a primeira nota deste lugar. O Econota guarda só compras de mercado (supermercado, atacado, hortifruti, padaria do dia a dia…). Você só responde isso uma vez.</p>
+  <div class="btns2"><button class="ghost" data-act="placeNo">Não é mercado</button><button class="btn pri" data-act="placeYes">Sim, é mercado</button></div>`)}
 function showDup(r){openModal(`<h3>Esta nota já foi salva</h3><p class="mut">Você registrou essa compra em ${fdate(r.date)}${r.store?' no '+esc(r.store):''} (${money(r.total)}). Ela não foi adicionada de novo para não duplicar seus gastos.</p><div class="btns2"><button class="ghost" data-act="close">Fechar</button><button class="btn pri" data-act="rec" data-id="${r.id}">Ver nota</button></div>`)}
 function draftFrom(p,text,img){
   const d={chave:p.chave||'',store:p.store||'',date:p.date||today(),total:p.total,declared:p.declared,unread:p.unread||[],img,text,items:p.items.map(mkItem),
@@ -598,7 +612,7 @@ async function nativePhoto(source){
   try{const r=await Native.ocr(ph.path);$('#prog-b').style.width='90%';state.draft=draftFrom(parseReceipt(r.text),img&&img,r.text)}
   catch(e){console.error(e);state.draft={date:today(),total:0,img,text:'',items:[blankItem()],warn:'A leitura automática falhou ('+(e&&e.message||'erro desconhecido')+'). Você pode digitar os itens olhando a imagem.'}}
   finally{$('#prog').classList.remove('on')}
-  openReview();
+  placeGate(openReview);
 }
 /* QR Code da NFC-e: busca a nota completa na SEFAZ */
 async function nativeQR(){
@@ -619,7 +633,7 @@ async function nativeQR(){
     openModal(`<h3>Não consegui ler esta nota pelo QR Code</h3><p class="mut">${esc(e&&e.message||'Erro desconhecido')}. Algumas SEFAZ pedem verificação extra ou estão fora do ar.</p><div class="btns2"><button class="ghost" data-act="close">Fechar</button><button class="btn pri" data-act="cam">Usar foto</button></div>`);
     return;
   }finally{$('#prog').classList.remove('on')}
-  openReview();
+  placeGate(openReview);
 }
 /* página de consulta da NFC-e (layout padrão usado pela maioria das SEFAZ) */
 function parseSefaz(html){
@@ -665,7 +679,7 @@ async function readImage(file){
     console.error(e);
     state.draft={date:today(),total:0,img:url,text:'',items:[mkItem({raw:'',qty:1,unit:'un',price:NaN,total:NaN})],warn:'A leitura automática falhou ('+(e&&e.message||'erro desconhecido')+'). Você pode digitar os itens olhando a imagem.'};
   }finally{pg.classList.remove('on');progCb=null}
-  openReview();
+  placeGate(openReview);
 }
 function mkItem(it){const ean=eanNorm(it.ean),pe=prodByEan(ean);const lr=it.raw&&db.learn[norm(it.raw)];const name=lr||(it.raw?friendly(it.raw):'');const hit=pe?{p:pe}:name&&lookup(name);return {ean,name:hit?hit.p.name:name,raw:it.raw||'',qty:it.qty,unit:it.unit,price:it.price,total:it.total,cat:hit?hit.p.category:(name?categorize(name):'Outros'),check:!!it.check,disc:it.disc||0,full:it.full||0}}
 
@@ -866,6 +880,7 @@ V.ajustes=()=>{
   <div class="card"><label class="f" style="margin:0">Seu nome<input id="cfg-name" value="${esc(db.settings.name||'')}" maxlength="30" data-in="cfgname" placeholder="Como podemos te chamar?"></label></div>
   <div class="card"><h3>Agrupamentos para confirmar</h3><p class="mut" style="font-size:14px;margin:6px 0">Juntei itens com nomes parecidos. Confirme se são o mesmo produto: depois disso, as próximas notas entram direto no grupo.</p>
   ${groups.length?groups.map(p=>p.pending.map(x=>{const c=db.purchases.filter(y=>y.pid===p.id&&y.key===x.key).length;return `<div class="grp"><small class="mut">Grupo</small><br><b>${esc(p.name)}</b><br><small class="mut">Item da nota: ${esc(x.name)} · ${c} ${c===1?'compra':'compras'}</small><div class="btns2"><button class="ghost danger" data-act="gsplit" data-id="${p.id}" data-k="${esc(x.key)}">São diferentes</button><button class="btn pri sm" data-act="gok" data-id="${p.id}" data-k="${esc(x.key)}">É o mesmo item</button></div></div>`}).join('')).join(''):'<p class="mut">Nenhum agrupamento pendente.</p>'}</div>
+  ${Object.keys(db.places).some(k=>db.places[k]==='other')?`<div class="card"><h3>Lugares que não são mercado</h3><p class="mut" style="font-size:14px;margin:6px 0">Notas destes lugares não entram no app. Desfaça se marcou errado.</p><div class="list">${Object.keys(db.places).filter(k=>db.places[k]==='other').map(k=>`<div><span class="grow">${esc((db.placeNames||{})[k]||k)}</span><button class="ghost sm" data-act="placeUndo" data-k="${esc(k)}">Desfazer</button></div>`).join('')}</div></div>`:''}
   <div class="card"><h3>Backup e migração</h3><p class="mut" style="font-size:14px;margin:6px 0">Seus dados ficam só neste aparelho. Guarde uma cópia de vez em quando.</p>
   <div class="btns2"><button class="btn sec" data-act="dljson">Baixar backup</button><button class="btn sec" data-act="impf">Importar backup</button></div>
   <p class="mut" style="font-size:13px;margin-bottom:0">${NAT?'Baixar abre o menu para salvar no Drive, enviar por WhatsApp ou e-mail. Para migrar, importe esse arquivo no outro aparelho.':'Baixar salva um arquivo .json com todas as suas notas. Para migrar, importe esse arquivo no app.'}</p></div>
@@ -977,6 +992,9 @@ const A={
     openReview()},
   recdel:async b=>{const id=b.dataset.id;if(await ask('Excluir esta nota e os preços dela?','Excluir',true)){deleteReceipt(id);closeModal();render();toast('Nota excluída')}},
   close:()=>closeModal(),
+  placeYes:()=>{const d=state.draft;if(!d)return closeModal();db.places[placeKey(d.store)]='market';save();d.placeOk=true;const nx=state.gateNext;state.gateNext=null;closeModal();nx&&nx()},
+  placeNo:()=>{const d=state.draft,n=d?String(d.store).trim():'';if(n){db.places[placeKey(n)]='other';db.placeNames=Object.assign(db.placeNames||{},{[placeKey(n)]:n});save()}state.draft=null;state.gateNext=null;notMarketMsg(n,true)},
+  placeUndo:b=>{delete db.places[b.dataset.k];save();render();toast('Lugar liberado')},
   qopen:b=>openQuote(b.dataset.id||null),
   qsave:()=>saveQuote(),
   qpick:b=>{state.qpid=b.dataset.id;$('#qn').value=b.dataset.name;$('#qnsug').innerHTML='';const p=prodById(b.dataset.id),st=p&&stats(p.id);if(st&&(st.unit==='kg'||st.unit==='L'))$('#qu').value=st.unit;$('#qp').focus()},
@@ -1018,7 +1036,8 @@ const A={
   revLine:b=>{const d=state.draft,l=d.unread[+b.dataset.i];d.unread.splice(+b.dataset.i,1);const mm=l.match(/(\d+[.,]\d{2})(?!.*\d+[.,]\d{2})/);const t=mm?num(mm[1]):NaN;
     d.items.push({...mkItem({raw:cleanDesc(l.replace(/\s*(\d+[.,]\d{2}).*$/,''))||l,qty:1,unit:'un',price:t,total:t}),check:true});$('#rv-rows').innerHTML=d.items.map(rowHtml).join('');$('#rv-un').innerHTML=unreadHtml();updSum();toast('Item adicionado no fim da lista')},
   revAdd:()=>{state.draft.items.push(mkItem({raw:'',qty:1,unit:'un',price:NaN,total:NaN}));$('#rv-rows').innerHTML=state.draft.items.map(rowHtml).join('');const ins=document.querySelectorAll('#rv-rows .rv1 input');ins[ins.length-1].focus();updSum()},
-  revSave:()=>{const rec=saveReceipt(state.draft);if(!rec){toast('Preencha ao menos um item com nome e total');return}if(rec.dup){state.draft=null;closeModal();showDup(rec.dup);return}state.draft=null;closeModal();state.ar=rec.id;
+  revSave:()=>{const d=state.draft;if(d&&!d.editId&&!d.placeOk&&String(d.store||'').trim()&&placeState(d.store.trim())!=='ok'){placeGate(()=>{openReview();A.revSave()});return}
+    const rec=saveReceipt(state.draft);if(!rec){toast('Preencha ao menos um item com nome e total');return}if(rec.dup){state.draft=null;closeModal();showDup(rec.dup);return}state.draft=null;closeModal();state.ar=rec.id;
     if(rec.edited){go('notas');toast('Nota atualizada');return}
     if(rec.alerts){go('alertas');toast(`Nota salva · ${rec.alerts} ${rec.alerts>1?'preços mudaram':'preço mudou'}`)}else{go('notas');toast('Nota salva')}},
 };
