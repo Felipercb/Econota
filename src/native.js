@@ -74,7 +74,25 @@ async function saveShare(name, text) {
   await Share.share({ title: name, files: [w.uri], dialogTitle: 'Salvar ou enviar backup' });
 }
 
+// Arquivo de dados do app (pasta privada, entra no backup automático do Android).
+// Grava numa cópia temporária e só depois troca, para nunca corromper o arquivo principal.
+async function fsRead(path) {
+  try { const r = await Filesystem.readFile({ path, directory: Directory.Data, encoding: Encoding.UTF8 }); return typeof r.data === 'string' ? r.data : null; }
+  catch (e) { return null; }
+}
+async function fsWrite(path, data) {
+  await Filesystem.writeFile({ path: path + '.tmp', data, directory: Directory.Data, encoding: Encoding.UTF8, recursive: true });
+  try { await Filesystem.deleteFile({ path, directory: Directory.Data }); } catch (e) {}
+  await Filesystem.rename({ from: path + '.tmp', to: path, directory: Directory.Data, toDirectory: Directory.Data });
+}
+async function fsList(dir) {
+  try { const r = await Filesystem.readdir({ path: dir, directory: Directory.Data }); return r.files.map(f => typeof f === 'string' ? f : f.name); }
+  catch (e) { return []; }
+}
+async function fsDel(path) { try { await Filesystem.deleteFile({ path, directory: Directory.Data }); } catch (e) {} }
+
 function onBack(fn) { App.addListener('backButton', fn); }
+function onPause(fn) { App.addListener('pause', fn); }
 function exit() { App.exitApp(); }
 
 async function ready(dark) {
@@ -82,4 +100,4 @@ async function ready(dark) {
   try { await SplashScreen.hide(); } catch (e) {}
 }
 
-window.Native = { isNative, platform: Capacitor.getPlatform(), photo, ocr, scanQR, getPage, saveShare, onBack, exit, ready, src: p => Capacitor.convertFileSrc(p) };
+window.Native = { isNative, platform: Capacitor.getPlatform(), photo, ocr, scanQR, getPage, saveShare, onBack, onPause, exit, ready, fs: { read: fsRead, write: fsWrite, list: fsList, del: fsDel }, src: p => Capacitor.convertFileSrc(p) };
